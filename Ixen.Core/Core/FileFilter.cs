@@ -14,21 +14,28 @@ namespace Ixen.Core
 
         public IReadOnlyList<string> Extensions { get; }
 
-        internal string Pattern()
+        internal List<string> BareExtensions()
         {
-            var patterns = new List<string>();
+            var bare = new List<string>();
 
             foreach (string extension in Extensions)
             {
-                string bare = (extension ?? string.Empty).Trim().TrimStart('*').TrimStart('.');
+                string one = (extension ?? string.Empty).Trim().TrimStart('*').TrimStart('.');
 
-                if (bare.Length > 0)
+                if (one.Length > 0)
                 {
-                    patterns.Add("*." + bare);
+                    bare.Add(one);
                 }
             }
 
-            return patterns.Count == 0 ? "*.*" : string.Join(";", patterns);
+            return bare;
+        }
+
+        internal string Pattern()
+        {
+            List<string> bare = BareExtensions();
+
+            return bare.Count == 0 ? "*.*" : "*." + string.Join(";*.", bare);
         }
     }
 }

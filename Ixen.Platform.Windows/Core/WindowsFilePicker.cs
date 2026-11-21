@@ -2,6 +2,7 @@ using Ixen.Core;
 using Ixen.Platform.Windows.NativeApi;
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
@@ -31,6 +32,14 @@ namespace Ixen.Platform.Windows
         public Task<string> OpenFolderAsync(FilePickerOptions options) => Pick(NativePickKind.Folder, options);
 
         public Task<string> SaveAsync(FilePickerOptions options) => Pick(NativePickKind.Save, options);
+
+        public Stream OpenRead(string location) => LocalFiles.OpenRead(location);
+
+        public Stream OpenWrite(string location) => LocalFiles.OpenWrite(location);
+
+        public string NameOf(string location) => LocalFiles.NameOf(location);
+
+        public IReadOnlyList<FileEntry> List(string folder) => LocalFiles.List(folder);
 
         private Task<string> Pick(NativePickKind kind, FilePickerOptions options)
         {

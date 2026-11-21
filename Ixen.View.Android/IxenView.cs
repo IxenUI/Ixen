@@ -67,6 +67,8 @@ namespace Ixen.View.Android
                 new AssetImageSource(Context?.Assets), WakeFrame,
                 () => IsShown);
 
+            _host.Surface.Files = new AndroidFilePicker(Context);
+
             IxenSynchronizationContext.Install(_host.Surface);
 
             _skCanvasView.PaintSurface += OnPaintSurface;

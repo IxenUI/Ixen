@@ -15,6 +15,38 @@ namespace Ixen.Core
 
         public string SuggestedName { get; set; }
 
+        internal IReadOnlyList<string> AllowedExtensions()
+        {
+            var allowed = new List<string>();
+
+            foreach (FileFilter filter in Filters)
+            {
+                if (filter == null)
+                {
+                    continue;
+                }
+
+                List<string> bare = filter.BareExtensions();
+
+                if (bare.Count == 0)
+                {
+                    return null;
+                }
+
+                foreach (string extension in bare)
+                {
+                    string lower = extension.ToLowerInvariant();
+
+                    if (!allowed.Contains(lower))
+                    {
+                        allowed.Add(lower);
+                    }
+                }
+            }
+
+            return allowed.Count == 0 ? null : allowed;
+        }
+
         internal string FilterText()
         {
             var text = new StringBuilder();

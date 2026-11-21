@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.IO;
 using System.Threading.Tasks;
 
 namespace Ixen.Core
@@ -10,5 +11,13 @@ namespace Ixen.Core
         Task<string> OpenFolderAsync(FilePickerOptions options);
 
         Task<string> SaveAsync(FilePickerOptions options);
+
+        Stream OpenRead(string location);
+
+        Stream OpenWrite(string location);
+
+        string NameOf(string location);
+
+        IReadOnlyList<FileEntry> List(string folder);
     }
 }
