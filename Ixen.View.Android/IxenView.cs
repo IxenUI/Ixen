@@ -52,6 +52,7 @@ namespace Ixen.View.Android
         private BackGesture _backGesture;
         private PreferenceObserver _preferences;
         private MemoryTrimObserver _trim;
+        private AndroidNetwork _network;
         private TextField _editing;
         private IxenAccessibilityProvider _accessibility;
 
@@ -68,6 +69,8 @@ namespace Ixen.View.Android
                 () => IsShown);
 
             _host.Surface.Files = new AndroidFilePicker(Context);
+            _network = new AndroidNetwork(Context);
+            _host.Surface.Network = _network;
 
             IxenSynchronizationContext.Install(_host.Surface);
 
@@ -482,6 +485,7 @@ namespace Ixen.View.Android
                     global::Android.Provider.Settings.Global.AnimatorDurationScale),
                 global::Android.Provider.Settings.Secure.GetUriFor(HIGH_TEXT_CONTRAST));
             _trim = MemoryTrimObserver.Register(Context, _host.ReleaseCaches);
+            _network.Attach();
 
             if (RootView?.FindFocus() == null)
             {
@@ -511,6 +515,7 @@ namespace Ixen.View.Android
             _trim = null;
             _backGesture?.Release();
             _backGesture = null;
+            _network.Detach();
 
             base.OnDetachedFromWindow();
         }

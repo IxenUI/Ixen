@@ -1667,14 +1667,26 @@ namespace Ixen.Core
             {
                 if (_connectivity == null)
                 {
-                    _connectivity = new Connectivity(Post, SystemNetwork.IsAvailable);
-                    SystemNetwork.Watch(_connectivity);
+                    INetworkWatch network = Network;
+
+                    if (network == null)
+                    {
+                        _connectivity = new Connectivity(Post, SystemNetwork.IsAvailable);
+                        SystemNetwork.Watch(_connectivity);
+                    }
+                    else
+                    {
+                        _connectivity = new Connectivity(Post, network.IsOnline);
+                        network.Watch(_connectivity);
+                    }
                 }
 
                 return _connectivity;
             }
             internal set => _connectivity = value;
         }
+
+        internal INetworkWatch Network { get; set; }
 
         internal bool IsWindowCaptionAt(float deviceX, float deviceY)
             => WindowAreaAt(deviceX, deviceY) == WindowArea.Caption;

@@ -200,5 +200,40 @@ namespace Ixen.Core.UT.Threading
             Assert.AreEqual(Thread.CurrentThread.ManagedThreadId, raisedOn);
             Assert.IsTrue(_connectivity.IsOnline);
         }
+
+        private sealed class PhoneNetwork : INetworkWatch
+        {
+            internal bool Online;
+            internal Connectivity Watched;
+            internal int Watches;
+
+            public bool IsOnline() => Online;
+
+            public void Watch(Connectivity connectivity)
+            {
+                Watched = connectivity;
+                Watches++;
+            }
+        }
+
+        [TestMethod]
+        public void AHostThatKnowsTheNetworkBetterReplacesWhatDotNetSays()
+        {
+            var network = new PhoneNetwork();
+            var surface = new IxenSurface { Styles = new StyleRegistry(), Network = network };
+
+            Connectivity connectivity = surface.Connectivity;
+
+            Assert.IsFalse(connectivity.IsOnline,
+                "on Android an interface keeps its address in airplane mode, so only the platform can say the device is offline");
+            Assert.AreSame(connectivity, network.Watched, "the host's watch is the one that signals changes");
+            Assert.AreSame(connectivity, surface.Connectivity);
+            Assert.AreEqual(1, network.Watches, "one watch for the surface's whole life");
+
+            network.Online = true;
+            connectivity.Refresh();
+
+            Assert.IsTrue(connectivity.IsOnline);
+        }
     }
 }

@@ -8,6 +8,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 using SkiaSharp;
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Reflection;
 
@@ -62,6 +63,21 @@ namespace Ixen.Controls.UT
 
         [TestMethod]
         public void NoControlDrawsAShapeWithACharacter()
+        {
+            CultureInfo culture = CultureInfo.CurrentCulture;
+
+            try
+            {
+                CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
+                NoMarkIsACharacter();
+            }
+            finally
+            {
+                CultureInfo.CurrentCulture = culture;
+            }
+        }
+
+        private static void NoMarkIsACharacter()
         {
             var seen = 0;
 
