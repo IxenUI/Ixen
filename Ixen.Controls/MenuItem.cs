@@ -291,12 +291,30 @@ namespace Ixen.Controls
             }
         }
 
+        private Menu OwningMenu()
+        {
+            for (VisualElement element = Parent; element != null; element = element.Parent)
+            {
+                if (element is Menu menu)
+                {
+                    return menu;
+                }
+            }
+
+            return null;
+        }
+
         private void OnKeyDown(object sender, KeyEventArgs args)
         {
             switch (args.Key)
             {
                 case Key.Enter:
                 case Key.Space:
+                    if (args.Key == Key.Space && OwningMenu()?.ContinuesSearch(args) == true)
+                    {
+                        break;
+                    }
+
                     args.Handled = true;
                     Activate();
                     break;

@@ -46,6 +46,50 @@ namespace Ixen.Controls
             Apply();
 
             KeyDown += OnKeyDown;
+            TextInput += OnTypeAhead;
+        }
+
+        private readonly TypeAhead _typeAhead = new TypeAhead();
+
+        internal bool ContinuesSearch(KeyEventArgs args) => _typeAhead.Continues(args);
+
+        private List<MenuItem> Reachable()
+        {
+            var items = new List<MenuItem>();
+
+            foreach (MenuItem item in Items)
+            {
+                if (item.IsEnabled && item.Styles.Visibility?.Value != Visibility.Hidden)
+                {
+                    items.Add(item);
+                }
+            }
+
+            return items;
+        }
+
+        private void OnTypeAhead(object sender, TextInputEventArgs args)
+        {
+            if (args.Handled)
+            {
+                return;
+            }
+
+            List<MenuItem> items = Reachable();
+            int from = items.FindIndex(i => i.Host != null && i.Host.FocusedElement == i);
+            int to = _typeAhead.Next(args.Text, from, items.Count, index => items[index].Text, Host?.Scheduler);
+
+            if (to < 0)
+            {
+                return;
+            }
+
+            args.Handled = true;
+
+            if (to != from)
+            {
+                items[to].Focus();
+            }
         }
 
         protected override VisualElement ContentHost => _panel ?? this;
@@ -256,6 +300,12 @@ namespace Ixen.Controls
 
         private void OnKeyDown(object sender, KeyEventArgs args)
         {
+            if (_typeAhead.Continues(args))
+            {
+                args.Handled = true;
+                return;
+            }
+
             switch (args.Key)
             {
                 case Key.Escape:

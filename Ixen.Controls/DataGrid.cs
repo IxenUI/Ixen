@@ -653,9 +653,15 @@ namespace Ixen.Controls
             object item = _view[index];
             DataColumn edited = _columns[column];
 
-            if (edited.IsChoice)
+            IReadOnlyList<string> choices = edited.IsChoice ? edited.ChoicesFor(item) : null;
+
+            if (choices != null)
             {
-                OpenChoices(index, column);
+                if (choices.Count > 0)
+                {
+                    OpenChoices(index, column, choices);
+                }
+
                 return;
             }
 
@@ -1160,7 +1166,7 @@ namespace Ixen.Controls
 
         public Menu ChoiceMenu => _choices;
 
-        private void OpenChoices(int index, int column)
+        private void OpenChoices(int index, int column, IReadOnlyList<string> choices)
         {
             if (_choices == null)
             {
@@ -1182,7 +1188,7 @@ namespace Ixen.Controls
             string current = choosing.Value?.Invoke(item) ?? RealisedCellText(index, column);
             MenuItem focused = null;
 
-            foreach (string choice in choosing.Choices)
+            foreach (string choice in choices)
             {
                 var entry = new MenuItem { Text = choice };
 

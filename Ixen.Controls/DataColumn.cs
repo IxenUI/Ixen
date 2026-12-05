@@ -32,7 +32,11 @@ namespace Ixen.Controls
 
         public IReadOnlyList<string> Choices { get; set; }
 
-        public bool IsChoice => Choices != null && IsEditable;
+        public Func<object, IReadOnlyList<string>> ChoicesOf { get; set; }
+
+        public bool IsChoice => (Choices != null || ChoicesOf != null) && IsEditable;
+
+        internal IReadOnlyList<string> ChoicesFor(object item) => ChoicesOf != null ? ChoicesOf(item) : Choices;
 
         public bool IsSortable => Compare != null;
 

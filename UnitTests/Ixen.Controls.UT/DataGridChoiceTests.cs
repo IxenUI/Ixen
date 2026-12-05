@@ -224,6 +224,107 @@ namespace Ixen.Controls.UT
                 "the jump refreshes the rows, and until the next frame their indices name other items");
         }
 
+        private void ChoicesPerRow()
+        {
+            _grid.SetSource(_tasks,
+                new DataColumn
+                {
+                    Header = "Title",
+                    Bind = (cell, item) => cell.Text = ((Task)item).Title
+                },
+                new DataColumn
+                {
+                    Header = "Status",
+                    Bind = (cell, item) => cell.Text = ((Task)item).Status,
+                    Value = item => ((Task)item).Status,
+                    ChoicesOf = item =>
+                    {
+                        switch (((Task)item).Title)
+                        {
+                            case "Cook": return new[] { "Todo", "Doing" };
+                            case "Write": return new[] { "Doing", "Done", "Blocked" };
+                            case "Sweep": return new string[0];
+                            default: return null;
+                        }
+                    },
+                    Commit = (item, status) => ((Task)item).Status = status
+                });
+            Layout();
+        }
+
+        [TestMethod]
+        public void EachRowCanOfferItsOwnChoices()
+        {
+            ChoicesPerRow();
+
+            _grid.BeginEdit(1, 1);
+            Layout();
+
+            CollectionAssert.AreEqual(new[] { "Todo", "Doing" }, _grid.ChoiceMenu.Items.Select(item => item.Text).ToArray());
+
+            Key(Ixen.Core.Input.Key.Escape);
+            _grid.BeginEdit(2, 1);
+            Layout();
+
+            CollectionAssert.AreEqual(new[] { "Doing", "Done", "Blocked" }, _grid.ChoiceMenu.Items.Select(item => item.Text).ToArray(),
+                "the menu is rebuilt for the row it opens on");
+            Assert.AreSame(Entry("Doing"), _surface.FocusedElement);
+
+            Key(Ixen.Core.Input.Key.Up);
+            Key(Ixen.Core.Input.Key.Enter);
+
+            Assert.AreEqual("Blocked", _tasks[2].Status, "a choice only that row offers is written back");
+        }
+
+        [TestMethod]
+        public void ARowWithNoListIsEditedAsText()
+        {
+            ChoicesPerRow();
+            _tasks.Add(new Task { Title = "Read", Status = "Someday" });
+            _grid.Refresh();
+            Layout();
+
+            _grid.BeginEdit(3, 1);
+            Layout();
+
+            Assert.IsFalse(_grid.IsChoosing);
+            Assert.IsTrue(_grid.IsEditing, "null means this row's value is free text");
+            Assert.AreEqual("Someday", _grid.Editor.Text);
+        }
+
+        [TestMethod]
+        public void ARowWithAnEmptyListHasNothingToChoose()
+        {
+            ChoicesPerRow();
+
+            _grid.BeginEdit(0, 1);
+            Layout();
+
+            Assert.IsFalse(_grid.IsChoosing);
+            Assert.IsFalse(_grid.IsEditing);
+            Assert.AreEqual("Done", _tasks[0].Status);
+        }
+
+        [TestMethod]
+        public void TypingInTheChoicesFindsOne()
+        {
+            _grid.BeginEdit(1, 1);
+            Layout();
+
+            _surface.TextInput("d");
+            Layout();
+            _surface.TextInput("o");
+            Layout();
+            _surface.TextInput("n");
+            Layout();
+
+            Assert.AreSame(Entry("Done"), _surface.FocusedElement, "\"don\" passes Doing on the way");
+
+            Key(Ixen.Core.Input.Key.Enter);
+
+            Assert.AreEqual("Done", _tasks[1].Status);
+        }
+
         [TestMethod]
         public void TheMenuIsBuiltOnlyWhenFirstAskedFor()
         {
