@@ -31,7 +31,8 @@ namespace Ixen.Core.Rendering
                 return font;
             }
 
-            SKTypeface typeface = SKTypeface.FromFamilyName(
+            SKTypeface typeface = Fonts.Find(spec.Family, spec.Weight, spec.Italic)
+                ?? SKTypeface.FromFamilyName(
                 FamilyOf(spec),
                 (SKFontStyleWeight)spec.Weight,
                 SKFontStyleWidth.Normal,
@@ -42,6 +43,14 @@ namespace Ixen.Core.Rendering
             _fonts[key] = font;
 
             return font;
+        }
+
+        internal static void Clear()
+        {
+            _fonts.Clear();
+            _faces.Clear();
+            _fallbacks.Clear();
+            _covers.Clear();
         }
 
         private static string FamilyOf(FontSpec spec)
