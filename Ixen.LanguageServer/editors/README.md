@@ -51,7 +51,7 @@ configuration file.
 
 | | |
 |---|---|
-| `textDocument/publishDiagnostics` | `XN001` to `XN009`, on every open and every change |
+| `textDocument/publishDiagnostics` | `XN001` to `XN010`, on every open and every change |
 | `textDocument/semanticTokens/full` | eight token types, from the XNL and XNS tokenizers |
 | `textDocument/completion` | the same proposals the Visual Studio extension makes |
 | `textDocument/definition` | a variable, a mixin, a keyframes set, and a view's names to the rules that style them |

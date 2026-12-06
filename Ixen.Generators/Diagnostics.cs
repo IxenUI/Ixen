@@ -19,7 +19,8 @@ namespace Ixen.Generators
             [LanguageErrorCode.INVALID_ELEMENT_TYPE] = "Invalid XNL element type",
             [LanguageErrorCode.INVALID_PROPERTY] = "Invalid XNL property",
             [LanguageErrorCode.INVALID_PROPERTY_VALUE] = "Invalid XNL property value",
-            [LanguageErrorCode.DROPPED_DEFAULT] = "Ixen default style rule is dropped"
+            [LanguageErrorCode.DROPPED_DEFAULT] = "Ixen default style rule is dropped",
+            [LanguageErrorCode.REPLACED_RULE] = "Ixen style rule is replaced by a later one"
         };
 
         private static readonly Dictionary<(string code, DiagnosticSeverity severity), DiagnosticDescriptor> _descriptors

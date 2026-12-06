@@ -59,7 +59,44 @@ namespace Ixen.Core.Language.Xns
 
             Add(node, set, errors);
 
+            ReportReplacedRules(set, errors);
+
             return set;
+        }
+
+        private static void ReportReplacedRules(ClassesSet set, List<LanguageError> errors)
+        {
+            var seen = new HashSet<string>();
+            var reported = new HashSet<int>();
+
+            for (int index = set.Classes.Count - 1; index >= 0; index--)
+            {
+                StyleClass styleClass = set.Classes[index];
+                string key = string.Join("\n", styleClass.Target.ToString(), styleClass.Name,
+                    styleClass.Scope ?? string.Empty, styleClass.Negations ?? string.Empty,
+                    styleClass.Media?.Source ?? string.Empty, styleClass.Container?.Source ?? string.Empty);
+
+                if (seen.Add(key) || !reported.Add(styleClass.SourceIndex))
+                {
+                    continue;
+                }
+
+                errors.Add(new LanguageError(LanguageErrorCode.REPLACED_RULE,
+                    $"A later rule in this file has the same selector ('{Describe(styleClass)}'). Two rules for one "
+                    + "selector do not merge: the later one replaces this one entirely, so none of these "
+                    + "declarations apply. Merge the two rules, or share the common part with a @mixin.",
+                    styleClass.SourceIndex, styleClass.SourceLength, LanguageErrorSeverity.Warning));
+            }
+        }
+
+        private static string Describe(StyleClass styleClass)
+        {
+            string prefix = styleClass.Target == StyleClassTarget.ClassName ? "."
+                : styleClass.Target == StyleClassTarget.ElementType ? "#" : string.Empty;
+
+            return styleClass.Scope == null
+                ? prefix + styleClass.Name
+                : styleClass.Scope + " " + prefix + styleClass.Name;
         }
 
         private readonly Dictionary<string, XnsNode> _mixins = new Dictionary<string, XnsNode>();
