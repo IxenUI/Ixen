@@ -32,6 +32,7 @@ IXEN_API_ENTRY void WA_RegisterSystemCallBack(NativeWindow* window, void __stdca
 IXEN_API_ENTRY void WA_RegisterHitTestCallBack(NativeWindow* window, int __stdcall callBack(int, int));
 IXEN_API_ENTRY void WA_RegisterTouchCallBack(NativeWindow* window, void __stdcall callBack(int, int, int, int));
 IXEN_API_ENTRY void WA_SetWindowExtended(NativeWindow* window, int value);
+IXEN_API_ENTRY void WA_SetWindowStyle(NativeWindow* window, int flags);
 IXEN_API_ENTRY int WA_PickFiles(NativeWindow* window, int kind, const wchar_t* title, const wchar_t* filters,
     const wchar_t* folder, const wchar_t* name, wchar_t** result);
 IXEN_API_ENTRY int WA_GetWindowPlacement(NativeWindow* window, int* values);

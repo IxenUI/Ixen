@@ -159,7 +159,9 @@ namespace Ixen.Core.Input
         {
             _trackStates = trackStates;
 
-            VisualElement target = _focused ?? root;
+            VisualElement scope = ModalScope(root);
+            VisualElement focused = scope == null || IsWithin(_focused, scope) ? _focused : null;
+            VisualElement target = focused ?? scope ?? root;
 
             if (target == null)
             {
@@ -180,9 +182,9 @@ namespace Ixen.Core.Input
                 }
             }
 
-            if (Activates(_focused, key, modifiers))
+            if (Activates(focused, key, modifiers))
             {
-                _focused.PerformClick();
+                focused.PerformClick();
                 return true;
             }
 
@@ -191,7 +193,7 @@ namespace Ixen.Core.Input
                 return true;
             }
 
-            if (!TypesInto(_focused, key, modifiers) && TryShortcut(root, key, modifiers, accelerator))
+            if (!TypesInto(focused, key, modifiers) && TryShortcut(root, scope, key, modifiers, accelerator))
             {
                 return true;
             }
@@ -231,7 +233,20 @@ namespace Ixen.Core.Input
             return (key >= Key.A && key <= Key.Z) || (key >= Key.Digit0 && key <= Key.Digit9) || key == Key.Space;
         }
 
-        private static bool TryShortcut(VisualElement root, Key key, KeyModifiers modifiers,
+        private static bool IsWithin(VisualElement element, VisualElement scope)
+        {
+            for (VisualElement current = element; current != null; current = current.Parent)
+            {
+                if (current == scope)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static bool TryShortcut(VisualElement root, VisualElement scope, Key key, KeyModifiers modifiers,
             KeyModifiers accelerator)
         {
             if (root == null || !root.HasShortcuts)
@@ -247,6 +262,11 @@ namespace Ixen.Core.Input
                 }
 
                 if (!element.ShortcutReachable || !element.IsEnabled)
+                {
+                    continue;
+                }
+
+                if (scope != null && !IsWithin(element, scope))
                 {
                     continue;
                 }

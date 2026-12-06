@@ -62,6 +62,20 @@ namespace Ixen.Core.UT.Components
         }
 
         [TestMethod]
+        public void TheItemsBelongToTheRoutedPanel()
+        {
+            _component.Update(() => _component.Commands.Reverse());
+            Layout();
+
+            foreach (VisualElement item in Menu.Inner.ChildElements)
+            {
+                Assert.AreSame(Menu.Inner, item.Parent,
+                    "a spliced item adopted by the outer element was clipped to its box: a combo "
+                    + "box's list, laid out in its popup, showed nothing - " + item.Text);
+            }
+        }
+
+        [TestMethod]
         public void EachItemRunsItsOwnCommand()
         {
             Menu.Inner.ChildElements.First(e => e.Text == "Copy").PerformClick();

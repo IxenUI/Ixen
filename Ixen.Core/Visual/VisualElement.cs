@@ -1320,6 +1320,12 @@ namespace Ixen.Core.Visual
 
         internal void Adopt(VisualElement element)
         {
+            if (ContentHost != this && ContentHost != element)
+            {
+                ContentHost.Adopt(element);
+                return;
+            }
+
             element.Parent = this;
             element.Invalidate();
             element.AttachHost(Host);

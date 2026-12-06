@@ -43,6 +43,11 @@ namespace Ixen.Core.UT.Native
             { "IXEN_THUMB_DISABLED", "Disabled" },
             { "IXEN_THUMB_HIDDEN", "Hidden" },
 
+            { "IXEN_STYLE_BORDERLESS", "Borderless" },
+            { "IXEN_STYLE_FIXED_SIZE", "FixedSize" },
+            { "IXEN_STYLE_NO_TASKBAR", "NoTaskbar" },
+            { "IXEN_STYLE_CENTERED", "Centered" },
+
             { "IXEN_TRAY_SELECT", "Select" },
             { "IXEN_TRAY_MENU", "Menu" },
 
@@ -283,6 +288,7 @@ namespace Ixen.Core.UT.Native
             ReadEnum(kinds, "NativeProgressState", found);
             ReadEnum(kinds, "NativeThumbFlag", found);
             ReadEnum(kinds, "NativeTrayKind", found);
+            ReadEnum(kinds, "NativeWindowStyle", found);
             ReadEnum(keys, "NativeKeyKind", found);
             ReadEnum(keys, "NativeImeKind", found);
             ReadEnum(keys, "NativeWindowArea", found);
@@ -341,6 +347,11 @@ namespace Ixen.Core.UT.Native
             if (define.StartsWith("IXEN_THUMB_", StringComparison.Ordinal))
             {
                 return "NativeThumbFlag." + suffix;
+            }
+
+            if (define.StartsWith("IXEN_STYLE_", StringComparison.Ordinal))
+            {
+                return "NativeWindowStyle." + suffix;
             }
 
             if (define.StartsWith("IXEN_TRAY_", StringComparison.Ordinal))

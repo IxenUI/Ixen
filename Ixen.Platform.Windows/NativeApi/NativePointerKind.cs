@@ -45,6 +45,14 @@ namespace Ixen.Platform.Windows.NativeApi
         Hidden = 2
     }
 
+    internal enum NativeWindowStyle
+    {
+        Borderless = 1,
+        FixedSize = 2,
+        NoTaskbar = 4,
+        Centered = 8
+    }
+
     internal enum NativeDragKind
     {
         Over = 0,

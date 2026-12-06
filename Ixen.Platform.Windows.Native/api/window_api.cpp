@@ -231,6 +231,14 @@ void WA_SetWindowExtended(NativeWindow* window, int value)
     }
 }
 
+void WA_SetWindowStyle(NativeWindow* window, int flags)
+{
+    if (window)
+    {
+        window->SetStyle(flags);
+    }
+}
+
 int WA_PickFiles(NativeWindow* window, int kind, const wchar_t* title, const wchar_t* filters,
     const wchar_t* folder, const wchar_t* name, wchar_t** result)
 {

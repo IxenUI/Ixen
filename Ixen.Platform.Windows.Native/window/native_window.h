@@ -52,6 +52,9 @@ namespace IxenWindowsNative
         WINDOWPLACEMENT _placement = {};
         bool _placed = false;
         bool _startMaximized = false;
+        bool _positioned = false;
+        bool _centered = false;
+        void Center();
         bool PlacementOf(WINDOWPLACEMENT* placement);
 
         FileDropTarget* _fileDropTarget = nullptr;
@@ -146,6 +149,7 @@ namespace IxenWindowsNative
         void SetOnHitTestCallBack(int __stdcall callback(int, int)) { _hitTestCallBack = callback; }
         void SetOnTouchCallBack(void __stdcall callback(int, int, int, int)) { _touchCallBack = callback; }
         void SetExtended(bool value);
+        void SetStyle(int flags);
         bool GetPlacement(int* values);
         int PickFiles(int kind, const wchar_t* title, const wchar_t* filters, const wchar_t* folder,
             const wchar_t* name, wchar_t** result);

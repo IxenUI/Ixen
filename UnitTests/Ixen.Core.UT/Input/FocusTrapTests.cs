@@ -158,6 +158,72 @@ namespace Ixen.Core.UT.Input
         }
 
         [TestMethod]
+        public void EnterPressesTheFocusedElementWithoutAModal()
+        {
+            int clicks = 0;
+            _behind.PointerClick += (sender, e) => clicks++;
+            _surface.Focus(_behind);
+
+            _surface.KeyDown(Key.Enter, KeyModifiers.None);
+
+            Assert.AreEqual(1, clicks);
+        }
+
+        [TestMethod]
+        public void EnterDoesNotPressAnElementBehindAModal()
+        {
+            int clicks = 0;
+            _behind.PointerClick += (sender, e) => clicks++;
+            _surface.Focus(_behind);
+
+            _layer.Modal = true;
+            _surface.ComputeLayout(VIEWPORT, VIEWPORT);
+
+            _surface.KeyDown(Key.Enter, KeyModifiers.None);
+
+            Assert.AreEqual(0, clicks,
+                "the button that opened a dialog keeps the focus until something moves it, and "
+                + "Enter pressed it again: each press opened another copy of the dialog");
+        }
+
+        [TestMethod]
+        public void KeysBehindAModalStartFromTheModal()
+        {
+            int behind = 0;
+            int layer = 0;
+            _behind.KeyDown += (sender, e) => behind++;
+            _layer.KeyDown += (sender, e) => layer++;
+            _surface.Focus(_behind);
+
+            _layer.Modal = true;
+            _surface.ComputeLayout(VIEWPORT, VIEWPORT);
+
+            _surface.KeyDown(Key.Down, KeyModifiers.None);
+
+            Assert.AreEqual(0, behind);
+            Assert.AreEqual(1, layer);
+        }
+
+        [TestMethod]
+        public void OnlyTheModalsShortcutsAnswer()
+        {
+            int outside = 0;
+            int inside = 0;
+            _behind.Shortcut = "Enter";
+            _behind.PointerClick += (sender, e) => outside++;
+            _second.Shortcut = "Enter";
+            _second.PointerClick += (sender, e) => inside++;
+
+            _layer.Modal = true;
+            _surface.ComputeLayout(VIEWPORT, VIEWPORT);
+
+            _surface.KeyDown(Key.Enter, KeyModifiers.None);
+
+            Assert.AreEqual(0, outside);
+            Assert.AreEqual(1, inside);
+        }
+
+        [TestMethod]
         public void ClosingTheModalGivesTheTreeBack()
         {
             _layer.Modal = true;

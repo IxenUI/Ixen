@@ -85,6 +85,7 @@ namespace Ixen.Platform.Windows
             _window = new WindowsWindowControl(() => WindowApi.GetWindowHandle(_windowPtr), ReadPlacement,
                 _ixenSurface.InitOptions.ExtendIntoTitleBar, _taskbar, _tray,
                 visible => _ixenSurface.Presentable = visible && CanPresent());
+            ApplyStyle(_ixenSurface.InitOptions);
             ApplyPlacement(_ixenSurface.InitOptions);
             _ixenSurface.Window = _window;
 
@@ -526,6 +527,36 @@ namespace Ixen.Platform.Windows
 
         private WindowPlacement _closedPlacement;
         private bool _disposed;
+
+        private void ApplyStyle(IxenSurfaceInitOptions options)
+        {
+            NativeWindowStyle flags = 0;
+
+            if (options.Borderless)
+            {
+                flags |= NativeWindowStyle.Borderless;
+            }
+
+            if (!options.Resizable)
+            {
+                flags |= NativeWindowStyle.FixedSize;
+            }
+
+            if (!options.ShowInTaskbar)
+            {
+                flags |= NativeWindowStyle.NoTaskbar;
+            }
+
+            if (options.CenterOnScreen)
+            {
+                flags |= NativeWindowStyle.Centered;
+            }
+
+            if (flags != 0)
+            {
+                WindowApi.SetWindowStyle(_windowPtr, (int)flags);
+            }
+        }
 
         private void ApplyPlacement(IxenSurfaceInitOptions options)
         {

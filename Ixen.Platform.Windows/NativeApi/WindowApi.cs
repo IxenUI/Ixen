@@ -116,6 +116,9 @@ namespace Ixen.Platform.Windows.NativeApi
         [DllImport(LIB_NAME, EntryPoint = "WA_SetWindowExtended", CallingConvention = CallingConvention.Cdecl)]
         public static extern void SetWindowExtended(IntPtr windowPtr, int value);
 
+        [DllImport(LIB_NAME, EntryPoint = "WA_SetWindowStyle", CallingConvention = CallingConvention.Cdecl)]
+        public static extern void SetWindowStyle(IntPtr windowPtr, int flags);
+
         [DllImport(LIB_NAME, EntryPoint = "WA_RegisterThumbButtonCallBack", CallingConvention = CallingConvention.Cdecl)]
         public static extern void RegisterThumbButtonCallBack(IntPtr windowPtr, [MarshalAs(UnmanagedType.FunctionPtr)] OnThumbButtonCallBack callback);
 

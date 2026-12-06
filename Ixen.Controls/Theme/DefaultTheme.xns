@@ -231,7 +231,7 @@ $control_focus_soft:   #EEF1FE
 }
 
 #ComboBoxLabel {
-    width: ?
+    width: 1*
     height: ?
     text-align: left middle
 }

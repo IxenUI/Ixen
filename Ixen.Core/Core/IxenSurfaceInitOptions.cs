@@ -11,5 +11,9 @@
         public string Icon { get; set; }
         public bool ExtendIntoTitleBar { get; set; } = false;
         public bool Topmost { get; set; } = false;
+        public bool Borderless { get; set; } = false;
+        public bool Resizable { get; set; } = true;
+        public bool ShowInTaskbar { get; set; } = true;
+        public bool CenterOnScreen { get; set; } = false;
     }
 }

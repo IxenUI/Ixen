@@ -78,6 +78,11 @@
 #define IXEN_THUMB_DISABLED 1
 #define IXEN_THUMB_HIDDEN 2
 
+#define IXEN_STYLE_BORDERLESS 1
+#define IXEN_STYLE_FIXED_SIZE 2
+#define IXEN_STYLE_NO_TASKBAR 4
+#define IXEN_STYLE_CENTERED 8
+
 #define IXEN_TRAY_SELECT 0
 #define IXEN_TRAY_MENU 1
 
@@ -333,7 +338,10 @@ void NativeWindow::ApplyLogicalSize(int logicalWidth, int logicalHeight)
         MulDiv(logicalWidth, dpi, USER_DEFAULT_SCREEN_DPI),
         MulDiv(logicalHeight, dpi, USER_DEFAULT_SCREEN_DPI) };
 
-    AdjustWindowRectExForDpi(&rect, WS_OVERLAPPEDWINDOW, FALSE, WS_EX_WINDOWEDGE, dpi);
+    DWORD style = (DWORD)GetWindowLongPtr(_handle, GWL_STYLE);
+    DWORD exStyle = (DWORD)GetWindowLongPtr(_handle, GWL_EXSTYLE);
+
+    AdjustWindowRectExForDpi(&rect, style, FALSE, exStyle, dpi);
 
     if (_extended)
     {
@@ -359,6 +367,70 @@ void NativeWindow::SetExtended(bool value)
 
     SetWindowPos(_handle, nullptr, 0, 0, 0, 0,
         SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+}
+
+void NativeWindow::SetStyle(int flags)
+{
+    if (_handle == nullptr)
+    {
+        return;
+    }
+
+    DWORD style = WS_OVERLAPPEDWINDOW;
+    DWORD exStyle = WS_EX_WINDOWEDGE;
+
+    if ((flags & IXEN_STYLE_BORDERLESS) != 0)
+    {
+        style = WS_POPUP | WS_MINIMIZEBOX | WS_SYSMENU;
+        exStyle = 0;
+    }
+
+    if ((flags & IXEN_STYLE_FIXED_SIZE) != 0)
+    {
+        style &= ~(WS_THICKFRAME | WS_MAXIMIZEBOX);
+    }
+
+    if ((flags & IXEN_STYLE_NO_TASKBAR) != 0)
+    {
+        exStyle |= WS_EX_TOOLWINDOW;
+    }
+
+    _centered = (flags & IXEN_STYLE_CENTERED) != 0;
+
+    SetWindowLongPtr(_handle, GWL_STYLE, style);
+    SetWindowLongPtr(_handle, GWL_EXSTYLE, exStyle);
+
+    ApplyLogicalSize(_logicalWidth, _logicalHeight);
+
+    SetWindowPos(_handle, nullptr, 0, 0, 0, 0,
+        SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+}
+
+void NativeWindow::Center()
+{
+    RECT window;
+
+    if (!GetWindowRect(_handle, &window))
+    {
+        return;
+    }
+
+    HMONITOR monitor = MonitorFromWindow(_handle, MONITOR_DEFAULTTOPRIMARY);
+    MONITORINFO info = {};
+    info.cbSize = sizeof(MONITORINFO);
+
+    if (!GetMonitorInfo(monitor, &info))
+    {
+        return;
+    }
+
+    RECT area = info.rcWork;
+    int width = window.right - window.left;
+    int height = window.bottom - window.top;
+    int left = area.left + (area.right - area.left - width) / 2;
+    int top = area.top + (area.bottom - area.top - height) / 2;
+
+    SetWindowPos(_handle, nullptr, left, top, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
 }
 
 int NativeWindow::FrameThickness()
@@ -936,6 +1008,11 @@ NativeWindow* NativeWindow::GetFromHandle(HWND handle)
 
 LRESULT NativeWindow::Show()
 {
+    if (_centered && !_positioned && !_startMaximized)
+    {
+        Center();
+    }
+
     ShowWindow(_handle, _startMaximized ? SW_SHOWMAXIMIZED : SW_SHOWNORMAL);
     return StartEventLoop();
 }
@@ -1251,6 +1328,7 @@ bool NativeWindow::SetPlacement(int left, int top, int width, int height, bool m
         return false;
     }
 
+    _positioned = true;
     _startMaximized = maximized;
 
     return true;
