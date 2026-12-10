@@ -11,6 +11,7 @@ namespace Ixen.Core.Visual
         internal readonly float LineHeight;
         internal readonly float LetterSpacing;
         internal readonly float WordSpacing;
+        internal readonly bool Linear;
 
         internal FontSpec(string family, float size, bool bold, bool italic,
             float lineHeight = 0, float letterSpacing = 0)
@@ -20,7 +21,7 @@ namespace Ixen.Core.Visual
         }
 
         internal FontSpec(string family, float size, int weight, bool italic,
-            float lineHeight = 0, float letterSpacing = 0, float wordSpacing = 0)
+            float lineHeight = 0, float letterSpacing = 0, float wordSpacing = 0, bool linear = false)
         {
             Family = family;
             Size = size;
@@ -29,10 +30,13 @@ namespace Ixen.Core.Visual
             LineHeight = lineHeight;
             LetterSpacing = letterSpacing;
             WordSpacing = wordSpacing;
+            Linear = linear;
         }
 
         internal FontSpec WithWordSpacing(float wordSpacing)
-            => new FontSpec(Family, Size, Weight, Italic, LineHeight, LetterSpacing, wordSpacing);
+            => new FontSpec(Family, Size, Weight, Italic, LineHeight, LetterSpacing, wordSpacing, Linear);
+
+        internal static bool LinearAt(float deviceScale) => deviceScale > 0 && deviceScale != 1;
 
         internal static int Spaces(string text)
         {
@@ -59,6 +63,7 @@ namespace Ixen.Core.Visual
                 && LineHeight == other.LineHeight
                 && LetterSpacing == other.LetterSpacing
                 && WordSpacing == other.WordSpacing
+                && Linear == other.Linear
                 && string.Equals(Family, other.Family);
         }
 
@@ -72,7 +77,7 @@ namespace Ixen.Core.Visual
             return LetterSpacing * text.Length + (WordSpacing == 0 ? 0 : WordSpacing * Spaces(text));
         }
 
-        internal static FontSpec From(VisualElementStylesHandlers handlers, float scale = 1)
+        internal static FontSpec From(VisualElementStylesHandlers handlers, float scale = 1, bool linear = false)
         {
             float size = handlers.FontSize.Descriptor.Value;
 
@@ -94,7 +99,9 @@ namespace Ixen.Core.Visual
                     : (int)handlers.FontWeight.Descriptor.Value,
                 handlers.FontStyle.Descriptor.Value == FontStyle.Italic,
                 handlers.LineHeight.Descriptor.Resolve(size),
-                handlers.LetterSpacing.Descriptor.Resolve());
+                handlers.LetterSpacing.Descriptor.Resolve(),
+                0,
+                linear);
         }
     }
 }

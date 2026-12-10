@@ -9,11 +9,11 @@ namespace Ixen.Core.Rendering
     {
         private const char MAX_ASCII = (char)0x7F;
 
-        private static readonly Dictionary<(string family, float size, int weight, bool italic, bool smooth), SKFont> _fonts = new();
+        private static readonly Dictionary<(string family, float size, int weight, bool italic, bool smooth, bool linear), SKFont> _fonts = new();
 
         private static readonly Dictionary<(string family, int weight, bool italic, int codepoint), SKTypeface> _faces = new();
 
-        private static readonly Dictionary<(SKTypeface face, float size, bool smooth), SKFont> _fallbacks = new();
+        private static readonly Dictionary<(SKTypeface face, float size, bool smooth, bool linear), SKFont> _fallbacks = new();
 
         private static readonly Dictionary<(SKFont font, int codepoint), bool> _covers = new();
 
@@ -23,8 +23,8 @@ namespace Ixen.Core.Rendering
 
         internal static SKFont Get(FontSpec spec, bool smooth)
         {
-            (string, float, int, bool, bool) key = (spec.Family ?? string.Empty, spec.Size,
-                spec.Weight, spec.Italic, smooth);
+            (string, float, int, bool, bool, bool) key = (spec.Family ?? string.Empty, spec.Size,
+                spec.Weight, spec.Italic, smooth, spec.Linear);
 
             if (_fonts.TryGetValue(key, out SKFont font))
             {
@@ -39,7 +39,7 @@ namespace Ixen.Core.Rendering
                 spec.Italic ? SKFontStyleSlant.Italic : SKFontStyleSlant.Upright)
                 ?? SKTypeface.Default;
 
-            font = Shape(new SKFont(typeface, spec.Size), smooth);
+            font = Shape(new SKFont(typeface, spec.Size), smooth, spec.Linear);
             _fonts[key] = font;
 
             return font;
@@ -72,11 +72,17 @@ namespace Ixen.Core.Rendering
             return _defaultFamily.Length == 0 ? null : _defaultFamily;
         }
 
-        private static SKFont Shape(SKFont font, bool smooth)
+        private static SKFont Shape(SKFont font, bool smooth, bool linear)
         {
             if (smooth)
             {
                 font.Hinting = SKFontHinting.None;
+                font.Subpixel = true;
+            }
+
+            if (linear)
+            {
+                font.LinearMetrics = true;
                 font.Subpixel = true;
             }
 
@@ -310,14 +316,14 @@ namespace Ixen.Core.Rendering
                 return null;
             }
 
-            (SKTypeface, float, bool) key = (face, spec.Size, smooth);
+            (SKTypeface, float, bool, bool) key = (face, spec.Size, smooth, spec.Linear);
 
             if (_fallbacks.TryGetValue(key, out SKFont font))
             {
                 return font;
             }
 
-            font = Shape(new SKFont(face, spec.Size), smooth);
+            font = Shape(new SKFont(face, spec.Size), smooth, spec.Linear);
             _fallbacks[key] = font;
 
             return font;

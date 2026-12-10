@@ -596,6 +596,12 @@ namespace Ixen.View.Android
                 case KeyEventActions.Up:
                     _host.KeyUp(AndroidKeys.ToKey(e.KeyCode), modifiers);
 
+                    if (isBack && !_backHandled && BackUnclaimed != null)
+                    {
+                        BackUnclaimed();
+                        return true;
+                    }
+
                     if ((isBack && !_backHandled) || (isMedia && !_mediaHandled))
                     {
                         return base.DispatchKeyEvent(e);
@@ -693,6 +699,8 @@ namespace Ixen.View.Android
             get => _host.Root;
             set => _host.Root = value;
         }
+
+        public System.Action BackUnclaimed { get; set; }
 
         public Component RootComponent
         {

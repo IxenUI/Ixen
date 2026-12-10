@@ -52,6 +52,12 @@ namespace Ixen.View.Android
                 return;
             }
 
+            if (_view.BackUnclaimed != null)
+            {
+                _view.BackUnclaimed();
+                return;
+            }
+
             _activity.Finish();
         }
     }

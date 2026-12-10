@@ -20,6 +20,7 @@ namespace Ixen.Core.Visual.Computers
         internal int Measured;
 
         internal float FontScale = 1;
+        internal bool LinearText;
         internal bool ReducedMotion;
 
         private float _viewportWidth;
@@ -368,7 +369,7 @@ namespace Ixen.Core.Visual.Computers
                 return;
             }
 
-            FontSpec fontSpec = FontSpec.From(element.StylesHandlers, FontScale);
+            FontSpec fontSpec = FontSpec.From(element.StylesHandlers, FontScale, LinearText);
             TextOverflowStyleDescriptor overflow = element.StylesHandlers.TextOverflow.Descriptor;
             bool marquee = overflow.Value == TextOverflow.Marquee;
             TextWrap wrap = marquee ? TextWrap.NoWrap : element.StylesHandlers.TextWrap.Descriptor.Value;
@@ -418,7 +419,7 @@ namespace Ixen.Core.Visual.Computers
             }
 
             string value = field.DisplayText;
-            FontSpec fontSpec = FontSpec.From(field.StylesHandlers, FontScale);
+            FontSpec fontSpec = FontSpec.From(field.StylesHandlers, FontScale, LinearText);
 
             bool breaks = field.Multiline;
             bool wraps = breaks

@@ -100,8 +100,18 @@ namespace Ixen.Core
                     return;
                 }
 
+                bool relayText = FontSpec.LinearAt(_scale) != FontSpec.LinearAt(scale);
+
                 _scale = scale;
-                Root?.InvalidateLayout();
+
+                if (relayText)
+                {
+                    Root?.InvalidateLayoutTree();
+                }
+                else
+                {
+                    Root?.InvalidateLayout();
+                }
             }
         }
 
@@ -342,6 +352,7 @@ namespace Ixen.Core
 
             _measureComputer.Measured = 0;
             _measureComputer.FontScale = _fontScale;
+            _measureComputer.LinearText = FontSpec.LinearAt(_scale);
             _measureComputer.ReducedMotion = _reducedMotion;
 
             bool unsettled = false;

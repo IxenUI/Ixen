@@ -53,7 +53,7 @@ namespace Ixen.Core.Rendering
             }
 
             VisualElementStylesHandlers handlers = element.StylesHandlers;
-            FontSpec fontSpec = FontSpec.From(handlers, context.FontScale);
+            FontSpec fontSpec = FontSpec.From(handlers, context.FontScale, FontSpec.LinearAt(context.Scale));
 
             if (fontSpec.Size <= 0)
             {
