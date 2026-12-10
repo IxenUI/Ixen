@@ -18,6 +18,10 @@ namespace Ixen.Core.UT.Components.Fixtures
 
         public string Describe(int value) => $"n={value}";
 
+        public const string PREFIX = "#";
+
+        public static string Numbered(int value) => PREFIX + value;
+
         internal void Advance() => SetState(() => Count++);
     }
 }

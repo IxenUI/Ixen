@@ -82,6 +82,15 @@ namespace Ixen.Core.UT.Components
         }
 
         [TestMethod]
+        public void AStaticMemberOfTheModelIsQualifiedByItsType()
+        {
+            var component = new BoundComponent { Count = 5 };
+            component.Initialize();
+
+            Assert.AreEqual("#5", TextOf(component, "bound_static"));
+        }
+
+        [TestMethod]
         public void ANestedMemberIsNotDoublePrefixed()
         {
             var component = new BoundComponent();
@@ -161,8 +170,8 @@ namespace Ixen.Core.UT.Components
                 .Where(f => f.Name.StartsWith("el"))
                 .ToArray();
 
-            Assert.AreEqual(6, fields.Length,
-                "six of the seven children are bound; the escaped one stays a local");
+            Assert.AreEqual(7, fields.Length,
+                "seven of the eight children are bound; the escaped one stays a local");
             Assert.IsFalse(fields.Any(f => f.Name.Contains("literal")));
         }
     }

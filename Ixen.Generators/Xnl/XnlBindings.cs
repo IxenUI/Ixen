@@ -341,7 +341,14 @@ namespace Ixen.Generators.Xnl
 
                 if (!memberAccess && memberNames.Contains(identifier))
                 {
-                    sb.Append(prefix).Append('.');
+                    if (memberNames is ModelMembers model && model.IsStatic(identifier))
+                    {
+                        sb.Append(model.TypeName).Append('.');
+                    }
+                    else
+                    {
+                        sb.Append(prefix).Append('.');
+                    }
                 }
 
                 sb.Append(identifier);
@@ -359,7 +366,7 @@ namespace Ixen.Generators.Xnl
 
         internal static HashSet<string> MemberNames(INamedTypeSymbol model)
         {
-            var names = new HashSet<string>();
+            var names = new ModelMembers(model.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat));
 
             for (INamedTypeSymbol current = model; current != null; current = current.BaseType)
             {
@@ -369,7 +376,7 @@ namespace Ixen.Generators.Xnl
                         || member.Kind == SymbolKind.Field
                         || member.Kind == SymbolKind.Method)
                     {
-                        names.Add(member.Name);
+                        names.Add(member.Name, member.IsStatic);
                     }
                 }
             }
