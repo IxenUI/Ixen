@@ -13,8 +13,19 @@ namespace Ixen.Controls
         public const string MARKER = "MenuItemMarker";
         public const string HORIZONTAL = "horizontal";
         public const string SHORTCUT = "MenuItemShortcut";
+        public const string ICON = "MenuItemIcon";
+        public const string ICON_IMAGE = "MenuItemIconImage";
+        public const string HAS_ICON = "icon";
 
         public event EventHandler<EventArgs> Invoked;
+
+        private string _icon;
+        private string _iconText;
+        private VisualElement _iconElement;
+        private Image _iconImage;
+        private string _shownPicture;
+        private string _shownGlyph;
+        private bool _iconShown;
 
         private Menu _submenu;
         private Path _marker;
@@ -92,9 +103,50 @@ namespace Ixen.Controls
 
         public VisualElement ShortcutElement => _shortcutElement;
 
+        public string Icon
+        {
+            get => _icon;
+            set
+            {
+                if (_icon == value)
+                {
+                    return;
+                }
+
+                _icon = value;
+                InvalidateLayout();
+            }
+        }
+
+        public string IconText
+        {
+            get => _iconText;
+            set
+            {
+                if (_iconText == value)
+                {
+                    return;
+                }
+
+                _iconText = value;
+                InvalidateLayout();
+            }
+        }
+
+        public VisualElement IconElement => _iconElement;
+
+        protected override void CommandUpdated()
+        {
+            base.CommandUpdated();
+
+            InvalidateLayout();
+        }
+
         protected override void OnPrepass(float viewportWidth, float viewportHeight)
         {
             base.OnPrepass(viewportWidth, viewportHeight);
+
+            SyncIcon();
 
             KeyModifiers accelerator = Host == null ? KeyModifiers.Control : Host.AcceleratorModifier;
 
@@ -150,6 +202,69 @@ namespace Ixen.Controls
             }
 
             _shortcutElement.Text = ShortcutText;
+        }
+
+        private void SyncIcon()
+        {
+            string picture = string.IsNullOrEmpty(_icon) ? Command?.Icon : _icon;
+            string glyph = _iconText;
+
+            if (_iconShown && picture == _shownPicture && glyph == _shownGlyph)
+            {
+                return;
+            }
+
+            _iconShown = true;
+            _shownPicture = picture;
+            _shownGlyph = glyph;
+
+            bool hasPicture = !string.IsNullOrEmpty(picture);
+            bool hasGlyph = !string.IsNullOrEmpty(glyph);
+
+            ToggleState(HAS_ICON, hasPicture || hasGlyph);
+
+            if (!hasPicture && !hasGlyph)
+            {
+                if (_iconElement != null)
+                {
+                    RemoveChrome(_iconElement);
+                    _iconElement = null;
+                    _iconImage = null;
+                }
+
+                return;
+            }
+
+            if (_iconElement == null)
+            {
+                _iconElement = new VisualElement { TypeName = ICON, Role = AccessibleRole.Presentation };
+                _iconElement.Styles.Left = new LeftStyleDescriptor { Unit = SizeUnit.Pixels, Value = 0 };
+                _iconElement.Styles.Top = new TopStyleDescriptor { Unit = SizeUnit.Pixels, Value = 0 };
+                _iconElement.Styles.Height = new HeightStyleDescriptor { Unit = SizeUnit.Percents, Value = 100 };
+                _iconElement.Styles.PointerEvents = new PointerEventsStyleDescriptor { Value = PointerEvents.None };
+
+                AddChrome(_iconElement);
+            }
+
+            _iconElement.Text = hasGlyph ? glyph : null;
+
+            if (hasPicture)
+            {
+                if (_iconImage == null)
+                {
+                    _iconImage = new Image { TypeName = ICON_IMAGE, Role = AccessibleRole.Presentation };
+                    _iconElement.AddChild(_iconImage);
+                }
+
+                _iconImage.Source = picture;
+            }
+            else if (_iconImage != null)
+            {
+                _iconElement.RemoveChild(_iconImage);
+                _iconImage = null;
+            }
+
+            _iconElement.Invalidate();
         }
 
         private void SyncMarker()

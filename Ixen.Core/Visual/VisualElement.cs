@@ -303,6 +303,11 @@ namespace Ixen.Core.Visual
             }
 
             SyncAllowed();
+            CommandUpdated();
+        }
+
+        protected virtual void CommandUpdated()
+        {
         }
 
         private void SyncAllowed()

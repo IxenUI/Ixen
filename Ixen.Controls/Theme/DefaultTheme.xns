@@ -206,6 +206,24 @@ $control_focus_soft:   #EEF1FE
     width: ?
 }
 
+#MenuItem:icon {
+    padding: 6px 14px 6px 36px
+}
+
+#MenuItemIcon {
+    layout: row
+    width: 36px
+    content-align: center middle
+    text-align: center middle
+    font-size: 16px
+}
+
+#MenuItemIconImage {
+    width: 16px
+    height: 16px
+    object-fit: contain
+}
+
 #MenuItem:focus-visible {
     background: $control_focus_soft
 }
