@@ -1259,11 +1259,13 @@ namespace Ixen.Controls
             for (int i = 0; i < _rows.Count; i++)
             {
                 bool used = i < visible;
+                Visibility wanted = used ? Visibility.Visible : Visibility.Hidden;
 
-                _rows[i].Styles.Visibility = new VisibilityStyleDescriptor
+                if (_rows[i].Styles.Visibility == null || _rows[i].Styles.Visibility.Value != wanted)
                 {
-                    Value = used ? Visibility.Visible : Visibility.Hidden
-                };
+                    _rows[i].Styles.Visibility = new VisibilityStyleDescriptor { Value = wanted };
+                    _rows[i].Invalidate();
+                }
 
                 if (!used)
                 {
