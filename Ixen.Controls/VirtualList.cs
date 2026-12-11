@@ -1312,7 +1312,20 @@ namespace Ixen.Controls
             }
 
             _armed = row;
-            args.Handled = true;
+            args.Handled = !AnswersContext(args.Source);
+        }
+
+        private static bool AnswersContext(VisualElement source)
+        {
+            for (VisualElement element = source; element != null; element = element.Parent)
+            {
+                if (element.HandlesContext)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         private void OnDragStart(object sender, DragEventArgs args)

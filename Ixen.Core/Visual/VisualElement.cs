@@ -42,7 +42,7 @@ namespace Ixen.Core.Visual
                 || PointerDoubleClick != null || PointerLongPress != null || PointerDragStart != null
                 || ContextRequested != null;
 
-        internal bool HandlesContext => ContextRequested != null;
+        public bool HandlesContext => ContextRequested != null;
 
         protected internal virtual VisualElement ContextAnchor => null;
 

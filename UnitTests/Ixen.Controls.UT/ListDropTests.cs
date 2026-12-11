@@ -224,6 +224,32 @@ namespace Ixen.Controls.UT
         }
 
         [TestMethod]
+        public void AHeldRowStillAsksForItsMenuAndCanThenBeCarried()
+        {
+            var asked = new List<VisualElement>();
+            _store.ContextRequested += (sender, e) =>
+            {
+                asked.Add(e.Source);
+                e.Handled = true;
+            };
+
+            float y = Row(_store, 2);
+
+            Press(_store, 2, PointerKind.Touch);
+            _scheduler.FireAll();
+
+            Assert.AreEqual(1, asked.Count, "arming the drag must not swallow the finger's menu");
+            Assert.AreEqual("store 2", asked[0].Text);
+
+            MoveTo(_store, y + 12, PointerKind.Touch);
+            MoveTo(_playlist, Gap(_playlist, 1), PointerKind.Touch);
+            Release(_playlist, Gap(_playlist, 1), PointerKind.Touch);
+
+            Assert.AreEqual(1, _drops.Count, "and the same finger can still carry the row");
+            Assert.AreEqual("store 2", _drops[0].Data);
+        }
+
+        [TestMethod]
         public void HoldingAForeignRowNearTheEdgeScrollsTheTarget()
         {
             float edge = _playlist.ContentY + WINDOW - 2;
