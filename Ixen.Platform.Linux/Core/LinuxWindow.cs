@@ -66,6 +66,7 @@ namespace Ixen.Platform.Linux
             }
 
             _ixenSurface.TitleChanged += OnTitleChanged;
+            _ixenSurface.Window = new LinuxWindowControl(() => _windowPtr, () => _ixenSurface.Post(CloseNow));
 
             Backend = Marshal.PtrToStringUTF8(LinuxApi.GetWindowBackend(_windowPtr));
 
@@ -316,6 +317,14 @@ namespace Ixen.Platform.Linux
         private void OnTitleChanged() => _ixenSurface.Post(ApplyTitle);
 
         private void ApplyTitle() => LinuxApi.SetWindowTitle(_windowPtr, _ixenSurface.Title ?? string.Empty);
+
+        private void CloseNow()
+        {
+            if (_windowPtr != IntPtr.Zero)
+            {
+                LinuxApi.CloseWindow(_windowPtr);
+            }
+        }
 
         public void Dispose()
         {

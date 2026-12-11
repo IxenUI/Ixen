@@ -74,6 +74,7 @@ namespace Ixen.Platform.Mac
             }
 
             _ixenSurface.TitleChanged += OnTitleChanged;
+            _ixenSurface.Window = new MacWindowControl(() => _windowPtr, () => _ixenSurface.Post(CloseNow));
 
             SetIcon(_ixenSurface.InitOptions.Icon);
 
@@ -529,6 +530,14 @@ namespace Ixen.Platform.Mac
         private void OnTitleChanged() => _ixenSurface.Post(ApplyTitle);
 
         private void ApplyTitle() => MacApi.SetWindowTitle(_windowPtr, _ixenSurface.Title ?? string.Empty);
+
+        private void CloseNow()
+        {
+            if (_windowPtr != IntPtr.Zero)
+            {
+                MacApi.CloseWindow(_windowPtr);
+            }
+        }
 
         public void Dispose()
         {
