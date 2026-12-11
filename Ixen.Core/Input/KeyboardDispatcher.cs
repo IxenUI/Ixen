@@ -114,6 +114,11 @@ namespace Ixen.Core.Input
         {
             for (VisualElement candidate = hit; candidate != null; candidate = candidate.Parent)
             {
+                if (!candidate.FocusOnPress)
+                {
+                    return;
+                }
+
                 if (candidate.TakesFocus)
                 {
                     Focus(candidate, trackStates);

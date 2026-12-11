@@ -182,6 +182,34 @@ namespace Ixen.Core.UT.Input
         }
 
         [TestMethod]
+        public void ADownOnSomethingThatDoesNotTakeTheFocusOnPressLeavesItWhereItIs()
+        {
+            VisualElement root = Element("root");
+            VisualElement input = Box("input", 40, 40, true);
+            VisualElement card = Box("card", 100, 40, true);
+            VisualElement spin = Box("spin", 40, 40);
+            spin.FocusOnPress = false;
+            card.AddChild(spin);
+            root.AddChildren(input, card);
+
+            IxenSurface surface = Laid(root);
+            surface.Focus(input);
+            Watch(input, "input");
+
+            surface.PointerDown(20, 60, PointerButton.Left);
+
+            Assert.AreSame(input, surface.FocusedElement,
+                "a part that steps a field's value must leave the caret in the field, and its focusable "
+                + "ancestor must not take it either");
+            Assert.AreEqual(string.Empty, Log);
+
+            surface.PointerUp(20, 60, PointerButton.Left);
+            surface.PointerDown(80, 60, PointerButton.Left);
+
+            Assert.AreSame(card, surface.FocusedElement, "the rest of the card still takes it");
+        }
+
+        [TestMethod]
         public void AFocusAHandlerGivesDuringTheDownIsKept()
         {
             VisualElement root = Element("root");

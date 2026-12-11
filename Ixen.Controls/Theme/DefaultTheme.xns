@@ -889,3 +889,59 @@ $control_focus_soft:   #EEF1FE
 #SearchSuggestion:active {
     background: $control_surface_over
 }
+
+#NumericUpDown {
+    width: 120px
+    height: ?
+    background: $control_field
+    border: $control_line 1px inner
+    corner-radius: 5px
+    color: $control_text
+    font-size: 13px
+}
+
+#NumericUpDown:editing {
+    border: $control_focus 1px inner
+}
+
+#NumericUpDown:disabled {
+    background: $control_surface_off
+    border: $control_line_off 1px inner
+    color: $control_text_off
+}
+
+#NumericUpDownField {
+    height: 1*
+    padding: 7px 10px
+}
+
+#NumericUpDownIncrease,
+#NumericUpDownDecrease {
+    width: 26px
+    height: 1*
+    border: $control_line 0px 0px 0px 1px inner
+    color: $control_text_off
+    cursor: hand
+}
+
+#NumericUpDownIncrease:hover,
+#NumericUpDownDecrease:hover {
+    background: $control_surface_over
+    color: $control_text
+}
+
+#NumericUpDownIncrease:pressed,
+#NumericUpDownDecrease:pressed {
+    background: $control_surface_down
+}
+
+#NumericUpDownIncrease:disabled,
+#NumericUpDownDecrease:disabled {
+    border: $control_line_off 0px 0px 0px 1px inner
+    cursor: not-allowed
+}
+
+#NumericUpDownMark {
+    width: 8px
+    height: ?
+}

@@ -253,7 +253,7 @@ namespace Ixen.Core.UT.Xnl
                     "context-requested", "description",
                     "double-click", "drag",
                     "drag-end", "drag-enter", "drag-leave", "drag-over", "drag-start", "drop",
-                    "enabled", "error", "focusable", "got-focus", "id", "invalid", "key-down",
+                    "enabled", "error", "focus-on-press", "focusable", "got-focus", "id", "invalid", "key-down",
                     "key-up", "label", "label-for", "live-region", "long-press",
                     "lost-focus", "maximize-button", "modal", "name", "persist-scroll", "pinch", "pinch-end", "pinch-start",
                     "pointer-click", "pointer-double-click", "pointer-down", "pointer-drag", "pointer-drag-end",

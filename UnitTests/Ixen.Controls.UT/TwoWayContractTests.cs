@@ -81,6 +81,12 @@ namespace Ixen.Controls.UT
                 return true;
             }
 
+            if (type == typeof(double))
+            {
+                other = (double)current + 1d;
+                return true;
+            }
+
             if (type == typeof(string))
             {
                 other = (string)current == "a" ? "b" : "a";
@@ -111,6 +117,7 @@ namespace Ixen.Controls.UT
                     "Dialog.Open",
                     "Expander.Expanded",
                     "Menu.Open",
+                    "NumericUpDown.Value",
                     "Popup.Open",
                     "RadioButton.Checked",
                     "RangeSlider.Lower",

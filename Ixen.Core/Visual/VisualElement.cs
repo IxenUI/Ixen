@@ -364,6 +364,8 @@ namespace Ixen.Core.Visual
 
         public bool Focusable { get; set; }
 
+        public bool FocusOnPress { get; set; } = true;
+
         public bool Selected
         {
             get => HasState(Ixen.Core.Visual.Styles.StyleStates.SELECTED);
