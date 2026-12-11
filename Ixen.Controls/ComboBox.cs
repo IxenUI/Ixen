@@ -125,6 +125,8 @@ namespace Ixen.Controls
                 return;
             }
 
+            _menu.Panel.Styles.MinWidth = new MinWidthStyleDescriptor { Unit = SizeUnit.Pixels, Value = ActualWidth };
+            _menu.Panel.Invalidate();
             _menu.Open = true;
 
             AddState(OPEN);

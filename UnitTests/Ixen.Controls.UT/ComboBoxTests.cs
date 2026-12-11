@@ -87,6 +87,16 @@ namespace Ixen.Controls.UT
         }
 
         [TestMethod]
+        public void TheOpenListIsAtLeastAsWideAsTheBox()
+        {
+            _combo.PerformClick();
+            Layout();
+
+            Assert.IsTrue(_combo.Menu.Panel.ActualWidth >= _combo.ActualWidth,
+                $"panel {_combo.Menu.Panel.ActualWidth} under a box of {_combo.ActualWidth}");
+        }
+
+        [TestMethod]
         public void ChoosingWithTheKeyboardCountsToo()
         {
             int changes = 0;

@@ -86,7 +86,14 @@ namespace Ixen.View.Android
 
         public override bool PerformEditorAction(ImeAction actionCode)
         {
+            TextField field = Field;
+
             Press(Key.Enter);
+
+            if (field != null && !field.Multiline && actionCode != ImeAction.Unspecified)
+            {
+                _view.DismissSoftKeyboard();
+            }
 
             return true;
         }

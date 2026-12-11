@@ -444,6 +444,11 @@ namespace Ixen.View.Android
 
                 if (_host.FocusedElement is TextField field)
                 {
+                    if (!field.Multiline)
+                    {
+                        outAttrs.ImeOptions |= (ImeFlags)ImeAction.Done;
+                    }
+
                     outAttrs.InitialSelStart = field.SelectionStart;
                     outAttrs.InitialSelEnd = field.SelectionStart + field.SelectionLength;
                 }
@@ -680,6 +685,21 @@ namespace Ixen.View.Android
             }
 
             manager.HideSoftInputFromWindow(WindowToken, HideSoftInputFlags.None);
+        }
+
+        internal void DismissSoftKeyboard()
+        {
+            if (!_softKeyboardShown)
+            {
+                return;
+            }
+
+            _softKeyboardShown = false;
+
+            if (Context?.GetSystemService(Context.InputMethodService) is InputMethodManager manager)
+            {
+                manager.HideSoftInputFromWindow(WindowToken, HideSoftInputFlags.None);
+            }
         }
 
         private int _capturePaints;
