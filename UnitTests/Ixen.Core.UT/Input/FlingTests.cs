@@ -181,6 +181,55 @@ namespace Ixen.Core.UT.Input
         }
 
         [TestMethod]
+        public void ALiftThatArrivesAfterTheLastMoveKeepsTheThrow()
+        {
+            Press(170);
+
+            for (int index = 1; index <= 4; index++)
+            {
+                _time.Now += STEP;
+                Touch(170 - 30 * index);
+            }
+
+            _time.Now += 8;
+            Release(50);
+
+            float start = _viewport.ScrollY;
+
+            Ticks(1);
+
+            float first = _viewport.ScrollY - start;
+
+            Assert.IsTrue(first > 25,
+                $"the throw was 1.875 units a ms, so the first tick carries 30; it carried {first}. A device "
+                + "delivers the lift a few ms after the last move, at the same place, and that standstill "
+                + "sample used to be blended in and take 60 % of the throw away");
+        }
+
+        [TestMethod]
+        public void AFingerThatRestsWithoutMovingBeforeLiftingDoesNotFling()
+        {
+            Press(170);
+
+            for (int index = 1; index <= 4; index++)
+            {
+                _time.Now += STEP;
+                Touch(170 - 30 * index);
+            }
+
+            _time.Now += 120;
+            Release(50);
+
+            float atRelease = _viewport.ScrollY;
+
+            Ticks(5);
+
+            Assert.AreEqual(atRelease, _viewport.ScrollY,
+                "a still finger sends no moves at all on a device, so the pause shows only as the time "
+                + "before the lift; a lift long after the last move is a list being stopped");
+        }
+
+        [TestMethod]
         public void ALastSampleThatTailsOffDoesNotThrowTheFlingAway()
         {
             Press(170);

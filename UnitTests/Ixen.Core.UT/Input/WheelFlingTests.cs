@@ -10,7 +10,7 @@ namespace Ixen.Core.UT.Input
     {
         private const int VIEWPORT = 200;
         private const int STEP = 16;
-        private const float MAX_PER_TICK = 4f * STEP;
+        private const float MAX_PER_TICK = 8f * STEP;
 
         private VisualElement _viewport;
         private IxenSurface _surface;

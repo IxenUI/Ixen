@@ -21,8 +21,9 @@ namespace Ixen.Core.Input
         private const int FLING_TICK = 16;
         private const float FLING_MIN_VELOCITY = 0.15f;
         private const float FLING_STOP_VELOCITY = 0.02f;
-        private const float FLING_FRICTION = 0.94f;
-        private const float FLING_MAX_VELOCITY = 4f;
+        private const float FLING_FRICTION = 0.97f;
+        private const float FLING_MAX_VELOCITY = 8f;
+        private const long FLING_STOPPED_DELAY = 40;
         private const float OVERSCROLL_LIMIT = 0.4f;
         private const float OVERSCROLL_FRICTION = 0.5f;
         private const float OVERSCROLL_RETURN = 0.82f;
@@ -1206,6 +1207,27 @@ namespace Ixen.Core.Input
             _lastDragY = y;
         }
 
+        private void Lift(float x, float y)
+        {
+            float offsetX = _lastDragX - x;
+            float offsetY = _lastDragY - y;
+
+            if (TimeSource.Milliseconds - _panTime > FLING_STOPPED_DELAY)
+            {
+                _velocityX = 0f;
+                _velocityY = 0f;
+            }
+            else if (offsetX != 0f || offsetY != 0f)
+            {
+                TrackVelocity(offsetX, offsetY);
+            }
+
+            Push(_panning, offsetX, offsetY);
+
+            _lastDragX = x;
+            _lastDragY = y;
+        }
+
         private void TrackVelocity(float offsetX, float offsetY)
         {
             long now = TimeSource.Milliseconds;
@@ -1476,7 +1498,7 @@ namespace Ixen.Core.Input
 
             if (_panning != null)
             {
-                Pan(PanX(x), PanY(y));
+                Lift(PanX(x), PanY(y));
                 StartFling(_panning);
                 _panning = null;
 
