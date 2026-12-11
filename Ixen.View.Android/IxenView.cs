@@ -237,6 +237,7 @@ namespace Ixen.View.Android
             _host.Surface.Scale = density > 0 ? density : 1f;
             _host.Surface.FontScale = fontScale > 0 ? fontScale : 1f;
             _host.Paint(canvas, width, height);
+            HideSoftKeyboardWithoutField();
             RevealFieldIfShrunk(height);
             _accessibility?.Sync();
 
@@ -692,6 +693,15 @@ namespace Ixen.View.Android
             }
 
             manager.HideSoftInputFromWindow(WindowToken, HideSoftInputFlags.None);
+        }
+
+        private void HideSoftKeyboardWithoutField()
+        {
+            if (_softKeyboardShown && !(_host.FocusedElement is TextField))
+            {
+                _editing = null;
+                DismissSoftKeyboard();
+            }
         }
 
         internal void DismissSoftKeyboard()
