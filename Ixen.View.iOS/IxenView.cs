@@ -79,6 +79,8 @@ namespace Ixen.View.iOS
 
         private void Wake()
         {
+            BeginInvokeOnMainThread(RunPostedWhileHidden);
+
             if (NSThread.IsMain)
             {
                 _canvasView.SetNeedsDisplay();
@@ -86,6 +88,14 @@ namespace Ixen.View.iOS
             }
 
             BeginInvokeOnMainThread(_canvasView.SetNeedsDisplay);
+        }
+
+        private void RunPostedWhileHidden()
+        {
+            if (Window == null || UIApplication.SharedApplication.ApplicationState == UIApplicationState.Background)
+            {
+                _host.RunPosted();
+            }
         }
 
         private bool CanPresent() => Window != null && !Hidden;
