@@ -47,7 +47,14 @@ namespace Ixen.View.Android
 
         public void OnBackInvoked()
         {
-            if (_view.Offer(Key.Back))
+            if (_view.TakeKeyedBack(out bool handled))
+            {
+                if (handled)
+                {
+                    return;
+                }
+            }
+            else if (_view.Offer(Key.Back))
             {
                 return;
             }

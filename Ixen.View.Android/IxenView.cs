@@ -48,6 +48,7 @@ namespace Ixen.View.Android
 
         private bool _softKeyboardShown;
         private bool _backHandled;
+        private bool _backPending;
         private bool _mediaHandled;
         private BackGesture _backGesture;
         private PreferenceObserver _preferences;
@@ -475,6 +476,14 @@ namespace Ixen.View.Android
             return _host.KeyDown(key, KeyModifiers.None);
         }
 
+        internal bool TakeKeyedBack(out bool handled)
+        {
+            handled = _backHandled;
+            bool pending = _backPending;
+            _backPending = false;
+            return pending;
+        }
+
         protected override void OnAttachedToWindow()
         {
             base.OnAttachedToWindow();
@@ -573,6 +582,7 @@ namespace Ixen.View.Android
                     if (isBack)
                     {
                         _backHandled = handled;
+                        _backPending = true;
 
                         return handled || base.DispatchKeyEvent(e);
                     }
@@ -596,13 +606,23 @@ namespace Ixen.View.Android
                 case KeyEventActions.Up:
                     _host.KeyUp(AndroidKeys.ToKey(e.KeyCode), modifiers);
 
-                    if (isBack && !_backHandled && BackUnclaimed != null)
+                    if (isBack)
                     {
-                        BackUnclaimed();
-                        return true;
+                        if (!TakeKeyedBack(out bool backHandled) || backHandled)
+                        {
+                            return true;
+                        }
+
+                        if (BackUnclaimed != null)
+                        {
+                            BackUnclaimed();
+                            return true;
+                        }
+
+                        return base.DispatchKeyEvent(e);
                     }
 
-                    if ((isBack && !_backHandled) || (isMedia && !_mediaHandled))
+                    if (isMedia && !_mediaHandled)
                     {
                         return base.DispatchKeyEvent(e);
                     }
