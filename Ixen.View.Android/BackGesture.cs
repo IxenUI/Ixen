@@ -1,6 +1,5 @@
 using Android.App;
 using Android.Window;
-using Ixen.Core.Input;
 using Java.Lang;
 
 namespace Ixen.View.Android
@@ -54,7 +53,7 @@ namespace Ixen.View.Android
                     return;
                 }
             }
-            else if (_view.Offer(Key.Back))
+            else if (_view.OfferBack())
             {
                 return;
             }

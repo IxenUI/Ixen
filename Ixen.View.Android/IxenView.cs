@@ -476,6 +476,19 @@ namespace Ixen.View.Android
             return _host.KeyDown(key, KeyModifiers.None);
         }
 
+        internal bool OfferBack(KeyModifiers modifiers = KeyModifiers.None, bool repeat = false)
+        {
+            if (_host.KeyDown(Key.Back, modifiers, repeat))
+            {
+                return true;
+            }
+
+            bool dismissed = _host.KeyDown(Key.Escape, modifiers, repeat);
+            _host.KeyUp(Key.Escape, modifiers);
+
+            return dismissed;
+        }
+
         internal bool TakeKeyedBack(out bool handled)
         {
             handled = _backHandled;
@@ -577,7 +590,9 @@ namespace Ixen.View.Android
             switch (e.Action)
             {
                 case KeyEventActions.Down:
-                    bool handled = _host.KeyDown(AndroidKeys.ToKey(e.KeyCode), modifiers, e.RepeatCount > 0);
+                    bool handled = isBack
+                        ? OfferBack(modifiers, e.RepeatCount > 0)
+                        : _host.KeyDown(AndroidKeys.ToKey(e.KeyCode), modifiers, e.RepeatCount > 0);
 
                     if (isBack)
                     {
