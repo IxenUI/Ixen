@@ -281,7 +281,7 @@ else
 }
 
 $templates = Join-Path $framework 'Ixen.Templates\templates'
-$core = Join-Path $framework 'Ixen.Core\Ixen.Core.csproj'
+$core = Join-Path $framework 'Directory.Build.props'
 
 if (-not (Test-Path $templates) -or -not (Test-Path $core))
 {
@@ -290,7 +290,7 @@ if (-not (Test-Path $templates) -or -not (Test-Path $core))
 else
 {
     $version = ''
-    $found = @(Select-String -Path $core -Pattern '<Version>([^<]+)</Version>')
+    $found = @(Select-String -Path $core -Pattern '<IxenVersion>([^<]+)</IxenVersion>')
 
     if ($found.Count -gt 0)
     {
@@ -335,7 +335,7 @@ else
 
     if ($version -eq '')
     {
-        Record 'FAIL' 'template versions match' 'Ixen.Core declares no <Version>'
+        Record 'FAIL' 'template versions match' 'Directory.Build.props declares no <IxenVersion>'
     }
     elseif ($named.Count -lt 4 -or $silent.Count -gt 0)
     {
@@ -347,7 +347,7 @@ else
     }
     else
     {
-        Record 'FAIL' 'template versions match' ((@($wrong | ForEach-Object { '{0} says {1}' -f $_.Where, $_.Value }) -join ', ') + (' - Ixen.Core is at {0}' -f $version))
+        Record 'FAIL' 'template versions match' ((@($wrong | ForEach-Object { '{0} says {1}' -f $_.Where, $_.Value }) -join ', ') + (' - Ixen is at {0}' -f $version))
     }
 }
 

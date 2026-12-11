@@ -159,13 +159,13 @@ else
 fi
 
 templates="$framework/Ixen.Templates/templates"
-core="$framework/Ixen.Core/Ixen.Core.csproj"
+core="$framework/Directory.Build.props"
 
 if [ ! -d "$templates" ] || [ ! -f "$core" ]
 then
     Record SKIP "template versions match" "Ixen.Templates is not beside Ixen.Core"
 else
-    version="$(sed -n 's/.*<Version>\([^<]*\)<\/Version>.*/\1/p' "$core" | head -1)"
+    version="$(sed -n 's/.*<IxenVersion>\([^<]*\)<\/IxenVersion>.*/\1/p' "$core" | head -1)"
     silent=""
     wrong=""
     files=0
@@ -206,13 +206,13 @@ else
 
     if [ -z "$version" ]
     then
-        Record FAIL "template versions match" "Ixen.Core declares no <Version>"
+        Record FAIL "template versions match" "Directory.Build.props declares no <IxenVersion>"
     elif [ "$files" -lt 4 ] || [ -n "$silent" ]
     then
         Record FAIL "template versions match" "$files file(s), and these name no version :$silent"
     elif [ -n "$wrong" ]
     then
-        Record FAIL "template versions match" "$wrong - Ixen.Core is at $version"
+        Record FAIL "template versions match" "$wrong - Ixen is at $version"
     else
         Record OK "template versions match" "$total references at $version"
     fi

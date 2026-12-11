@@ -8,14 +8,10 @@
         <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
 		<ImplicitUsings>disable</ImplicitUsings>
 		<Nullable>disable</Nullable>
-		<Copyright>©2026 by kipy</Copyright>
-		<AssemblyVersion>0.0.1</AssemblyVersion>
-		<FileVersion>0.0.1</FileVersion>
 		<PackageId>Ixen.Platform.Windows</PackageId>
-		<Version>0.0.1</Version>
-		<Authors>kipy</Authors>
 		<Description>The Win32 host for Ixen. Reference this from a Windows application; it carries the native window library.</Description>
 		<PackageTags>ixen;ui;win32</PackageTags>
+		<NoWarn>$(NoWarn);NU5110;NU5111</NoWarn>
     </PropertyGroup>
 
     <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|AnyCPU'">

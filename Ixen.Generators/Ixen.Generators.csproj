@@ -5,18 +5,14 @@
 		<IncludeBuildOutput>false</IncludeBuildOutput>
 		<ImplicitUsings>disable</ImplicitUsings>
 		<Nullable>disable</Nullable>
-		<Copyright>©2023 by kipy</Copyright>
-		<AssemblyVersion>0.0.1</AssemblyVersion>
-		<FileVersion>0.0.1</FileVersion>
 		<LangVersion>latest</LangVersion>
 		<EnforceExtendedAnalyzerRules>true</EnforceExtendedAnalyzerRules>
 		<PackageId>Ixen.Generators</PackageId>
-		<Version>0.0.1</Version>
-		<Authors>kipy</Authors>
 		<Description>Compiles Ixen's XNL and XNS files into C# at build time. Reference this to write views; it brings Ixen.Core with it.</Description>
 		<PackageTags>ixen;ui;source-generator;xnl;xns</PackageTags>
 		<DevelopmentDependency>false</DevelopmentDependency>
 		<SuppressDependenciesWhenPacking>false</SuppressDependenciesWhenPacking>
+		<NoWarn>$(NoWarn);NU5128</NoWarn>
 	</PropertyGroup>
 
 	<ItemGroup>

@@ -1,0 +1,23 @@
+<Project>
+
+	<PropertyGroup>
+		<IxenVersion>0.1.0-alpha.1</IxenVersion>
+		<IxenNumericVersion>$([System.Text.RegularExpressions.Regex]::Replace('$(IxenVersion)', '-.*$', ''))</IxenNumericVersion>
+		<Version>$(IxenVersion)</Version>
+		<Version Condition="'$(IxenDev)' != ''">$(IxenVersion).$(IxenDev)</Version>
+		<AssemblyVersion>$(IxenNumericVersion)</AssemblyVersion>
+		<FileVersion>$(IxenNumericVersion)</FileVersion>
+		<Authors>kipy</Authors>
+		<Copyright>©2026 by kipy</Copyright>
+		<PackageLicenseExpression>MIT</PackageLicenseExpression>
+		<PackageProjectUrl>https://github.com/IxenUI/Ixen</PackageProjectUrl>
+		<RepositoryUrl>https://github.com/IxenUI/Ixen</RepositoryUrl>
+		<RepositoryType>git</RepositoryType>
+		<PackageReadmeFile>README.md</PackageReadmeFile>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<None Include="$(MSBuildThisFileDirectory)README.md" Pack="true" PackagePath="" Visible="false" />
+	</ItemGroup>
+
+</Project>
