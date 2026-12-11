@@ -163,6 +163,23 @@ namespace Ixen.Controls.UT
         }
 
         [TestMethod]
+        public void FollowingTheFocusedItemDoesNotScrollTheListBack()
+        {
+            _list.MoveFocusTo(9);
+            Layout();
+
+            Assert.AreEqual(0, _list.ScrollY, 0.01f);
+
+            _list.ScrollY = 4 * ITEM;
+            Layout();
+
+            Assert.AreEqual(9, Focused(), "album 9 is still in the window, so the focus followed it to its new element");
+            Assert.AreEqual(4 * ITEM, _list.ScrollY, 0.01f,
+                "a finger that pressed a row and swept it above the viewport was pulled back to it at every "
+                + "recycling: following the item must not reveal it");
+        }
+
+        [TestMethod]
         public void ScrollingTheFocusedItemAwayDropsTheFocusRatherThanMovingIt()
         {
             Press(Key.Tab);

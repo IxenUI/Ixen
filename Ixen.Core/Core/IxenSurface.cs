@@ -2022,13 +2022,19 @@ namespace Ixen.Core
 
         public VisualElement FocusedElement => _keyboardDispatcher.Focused;
 
-        public void Focus(VisualElement element)
+        public void Focus(VisualElement element) => Focus(element, true);
+
+        public void Focus(VisualElement element, bool reveal)
         {
             VisualElement before = _keyboardDispatcher.Focused;
 
             _keyboardDispatcher.Focus(element, TrackStates);
 
-            RevealFocus(before);
+            if (reveal)
+            {
+                RevealFocus(before);
+            }
+
             DamageFocusChange(before);
         }
 

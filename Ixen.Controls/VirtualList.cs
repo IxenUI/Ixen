@@ -812,9 +812,9 @@ namespace Ixen.Controls
                 {
                     _pendingFocus = -1;
 
-                    if (Host?.FocusedElement != row)
+                    if (Host != null && Host.FocusedElement != row)
                     {
-                        row.Focus();
+                        Host.Focus(row, false);
                     }
                 }
                 else if (_pendingFocus < 0 && Host?.FocusedElement?.Parent == this)

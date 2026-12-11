@@ -12,6 +12,7 @@ namespace Ixen.Core
         Visual.VisualElement FocusedElement { get; }
 
         void Focus(Visual.VisualElement element);
+        void Focus(Visual.VisualElement element, bool reveal);
 
         void Post(System.Action action);
 
