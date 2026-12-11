@@ -1,4 +1,5 @@
 using Android.Content;
+using Android.OS;
 using Android.Runtime;
 using Android.Text;
 using Android.Util;
@@ -56,6 +57,7 @@ namespace Ixen.View.Android
         private AndroidNetwork _network;
         private TextField _editing;
         private IxenAccessibilityProvider _accessibility;
+        private readonly Handler _main = new Handler(Looper.MainLooper);
 
         private void Init()
         {
@@ -145,6 +147,8 @@ namespace Ixen.View.Android
 
         private void WakeFrame()
         {
+            _main.Post(RunPostedWhileHidden);
+
             if (_gpu != null)
             {
                 Post(RequestFrame);
@@ -152,6 +156,14 @@ namespace Ixen.View.Android
             }
 
             _skCanvasView.PostInvalidate();
+        }
+
+        private void RunPostedWhileHidden()
+        {
+            if (!IsShown)
+            {
+                _host.RunPosted();
+            }
         }
 
         protected override void OnWindowVisibilityChanged(ViewStates visibility)
