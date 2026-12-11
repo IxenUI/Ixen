@@ -15,7 +15,7 @@ jobs:
     timeout-minutes: 20
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: install what the native library needs
         timeout-minutes: 10
@@ -32,7 +32,7 @@ jobs:
       - name: build libixen.so
         run: bash Ixen.Platform.Linux.Native/build-linux-native.sh
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: libixen-linux
           path: Ixen.Platform.Linux.Native/bin/libixen.so
@@ -43,12 +43,12 @@ jobs:
     timeout-minutes: 20
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: build libixen.dylib
         run: bash Ixen.Platform.Mac.Native/build-mac-native.sh
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: libixen-mac
           path: Ixen.Platform.Mac.Native/bin/libixen.dylib
@@ -60,21 +60,21 @@ jobs:
     timeout-minutes: 40
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 10.0.x
 
       - name: install the mobile workloads
         run: dotnet workload install android ios maccatalyst
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: libixen-linux
           path: Ixen.Platform.Linux.Native/bin
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: libixen-mac
           path: Ixen.Platform.Mac.Native/bin
@@ -94,7 +94,7 @@ jobs:
         shell: powershell
         run: .\pack.ps1 -Release -Output packages
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: packages
           path: packages/*.nupkg
@@ -111,11 +111,11 @@ jobs:
       contents: read
 
     steps:
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 10.0.x
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: packages
           path: packages
