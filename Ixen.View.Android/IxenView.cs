@@ -483,15 +483,10 @@ namespace Ixen.View.Android
 
         internal bool OfferBack(KeyModifiers modifiers = KeyModifiers.None, bool repeat = false)
         {
-            if (_host.KeyDown(Key.Back, modifiers, repeat))
-            {
-                return true;
-            }
-
             bool dismissed = _host.KeyDown(Key.Escape, modifiers, repeat);
             _host.KeyUp(Key.Escape, modifiers);
 
-            return dismissed;
+            return dismissed || _host.KeyDown(Key.Back, modifiers, repeat);
         }
 
         internal bool TakeKeyedBack(out bool handled)
