@@ -7,9 +7,9 @@
 	</PropertyGroup>
 
 	<ItemGroup>
-		<PackageReference Include="Ixen.Platform.Desktop" Version="0.1.0-alpha.1" />
-		<PackageReference Include="Ixen.Controls" Version="0.1.0-alpha.1" />
-		<PackageReference Include="Ixen.Generators" Version="0.1.0-alpha.1" />
+		<PackageReference Include="Ixen.Platform.Desktop" Version="0.1.0-alpha.2" />
+		<PackageReference Include="Ixen.Controls" Version="0.1.0-alpha.2" />
+		<PackageReference Include="Ixen.Generators" Version="0.1.0-alpha.2" />
 	</ItemGroup>
 
 </Project>

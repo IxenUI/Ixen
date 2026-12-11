@@ -31,8 +31,8 @@
     "IxenVersion": {
       "type": "parameter",
       "datatype": "string",
-      "defaultValue": "0.1.0-alpha.1",
-      "replaces": "0.1.0-alpha.1",
+      "defaultValue": "0.1.0-alpha.2",
+      "replaces": "0.1.0-alpha.2",
       "description": "The version of the Ixen packages to reference."
     },
     "Framework": {

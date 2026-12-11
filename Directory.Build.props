@@ -1,7 +1,7 @@
 <Project>
 
 	<PropertyGroup>
-		<IxenVersion>0.1.0-alpha.1</IxenVersion>
+		<IxenVersion>0.1.0-alpha.2</IxenVersion>
 		<IxenNumericVersion>$([System.Text.RegularExpressions.Regex]::Replace('$(IxenVersion)', '-.*$', ''))</IxenNumericVersion>
 		<Version>$(IxenVersion)</Version>
 		<Version Condition="'$(IxenDev)' != ''">$(IxenVersion).$(IxenDev)</Version>
