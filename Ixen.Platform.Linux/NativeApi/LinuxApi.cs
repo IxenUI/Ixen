@@ -93,6 +93,10 @@ namespace Ixen.Platform.Linux.NativeApi
         [DllImport(LIB_NAME, EntryPoint = "WA_SetWindowPlacement", CallingConvention = CallingConvention.Cdecl)]
         public static extern int SetWindowPlacement(IntPtr windowPtr, int x, int y, int width, int height, int maximized);
 
+        [DllImport(LIB_NAME, EntryPoint = "WA_Notify", CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Notify([MarshalAs(UnmanagedType.LPUTF8Str)] string application,
+            [MarshalAs(UnmanagedType.LPUTF8Str)] string title, [MarshalAs(UnmanagedType.LPUTF8Str)] string message);
+
         [DllImport(LIB_NAME, EntryPoint = "WA_GetWindowPlacement", CallingConvention = CallingConvention.Cdecl)]
         public static extern int GetWindowPlacement(IntPtr windowPtr, [Out] int[] values);
 

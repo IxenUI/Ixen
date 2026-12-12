@@ -73,7 +73,7 @@ namespace Ixen.Platform.Linux
             }
 
             _ixenSurface.TitleChanged += OnTitleChanged;
-            _control = new LinuxWindowControl(() => _windowPtr, ReadPlacement, () => _ixenSurface.Post(CloseNow));
+            _control = new LinuxWindowControl(() => _windowPtr, ReadPlacement, () => _ixenSurface.Post(CloseNow), Notify);
             _ixenSurface.Window = _control;
 
             ApplyPlacement(_ixenSurface.InitOptions);
@@ -175,6 +175,13 @@ namespace Ixen.Platform.Linux
         }
 
         private WindowPlacement _closedPlacement;
+
+        private bool Notify(string title, string message)
+        {
+            string application = string.IsNullOrEmpty(_ixenSurface.Title) ? "Ixen" : _ixenSurface.Title;
+
+            return LinuxApi.Notify(application, title ?? string.Empty, message ?? string.Empty) != 0;
+        }
 
         private void ApplyPlacement(IxenSurfaceInitOptions options)
         {

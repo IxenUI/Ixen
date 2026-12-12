@@ -2,6 +2,7 @@
 #include "native_backend.h"
 #include "../preferences/portal.h"
 #include "../dialogs/file_chooser.h"
+#include "../notifications/notify.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -390,6 +391,11 @@ void NW_SetWindowState(NativeWindow* window, int command)
 int NW_GetWindowState(NativeWindow* window)
 {
     return window == NULL ? 0 : window->backend->getState(window);
+}
+
+int NW_Notify(const char* application, const char* title, const char* message)
+{
+    return Notify_Send(application, title, message);
 }
 
 int NW_SetWindowPlacement(NativeWindow* window, int x, int y, int width, int height, int maximized)

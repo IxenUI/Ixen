@@ -102,6 +102,11 @@ int WA_GetWindowPlacement(NativeWindow* window, int* values)
     return NW_GetWindowPlacement(window, values);
 }
 
+int WA_Notify(const char* application, const char* title, const char* message)
+{
+    return NW_Notify(application, title, message);
+}
+
 void WA_RegisterDropCallBack(NativeWindow* window, void callBack(int, int, const char*))
 {
     NW_RegisterDropCallBack(window, callBack);

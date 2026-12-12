@@ -80,6 +80,7 @@ void NW_SetWindowState(NativeWindow* window, int command);
 int NW_GetWindowState(NativeWindow* window);
 int NW_SetWindowPlacement(NativeWindow* window, int x, int y, int width, int height, int maximized);
 int NW_GetWindowPlacement(NativeWindow* window, int* values);
+int NW_Notify(const char* application, const char* title, const char* message);
 void NW_RegisterDropCallBack(NativeWindow* window, void callBack(int, int, const char*));
 void NW_RegisterDragCallBack(NativeWindow* window, int callBack(int, int, int, const char*));
 void NW_AccessibilityUpdateRange(NativeWindow* window, int identifier, int hasRange, double minimum,

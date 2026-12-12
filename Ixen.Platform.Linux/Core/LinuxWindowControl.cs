@@ -11,14 +11,17 @@ namespace Ixen.Platform.Linux
         private readonly Func<IntPtr> _handle;
         private readonly Func<WindowPlacement> _placement;
         private readonly Action _close;
+        private readonly Func<string, string, bool> _notify;
 
         private LinuxWindowState _state;
 
-        internal LinuxWindowControl(Func<IntPtr> handle, Func<WindowPlacement> placement, Action close)
+        internal LinuxWindowControl(Func<IntPtr> handle, Func<WindowPlacement> placement, Action close,
+            Func<string, string, bool> notify)
         {
             _handle = handle;
             _placement = placement;
             _close = close;
+            _notify = notify;
         }
 
         public event EventHandler Changed;
@@ -48,7 +51,7 @@ namespace Ixen.Platform.Linux
 
         public TrayIcon Tray { get; set; }
 
-        public bool Notify(string title, string message) => false;
+        public bool Notify(string title, string message) => _notify(title, message);
 
         public bool IsVisible => (_state & LinuxWindowState.Hidden) == 0;
 
