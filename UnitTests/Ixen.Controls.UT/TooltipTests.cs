@@ -3,6 +3,7 @@ using Ixen.Core.Accessibility;
 using Ixen.Core.Input;
 using Ixen.Core.Visual;
 using Ixen.Core.Visual.Classes;
+using Ixen.Core.Visual.Styles;
 using Ixen.Core.Visual.Styles.Descriptors;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using System;
@@ -151,6 +152,50 @@ namespace Ixen.Controls.UT
         private void Hover() => _surface.PointerMove(_button.X + 5, _button.Y + 5);
 
         private void Away() => _surface.PointerMove(_button.X + 5, _button.Y + 200);
+
+        [TestMethod]
+        public void ACaptionKeepsTheRootsFontWhenItsTargetIsAnIconGlyph()
+        {
+            _root.Styles.FontFamily = new FontFamilyStyleDescriptor { Value = "Body Face" };
+            _root.Styles.FontSize = new FontSizeStyleDescriptor { Value = 15 };
+            _root.Invalidate();
+            _button.Styles.FontFamily = new FontFamilyStyleDescriptor { Value = "Icon Glyphs" };
+            _button.Styles.FontSize = new FontSizeStyleDescriptor { Value = 28 };
+            _button.Invalidate();
+
+            Layout();
+
+            Assert.AreEqual("Icon Glyphs", _button.StylesHandlers.FontFamily.Descriptor.Value);
+            Assert.AreEqual("Body Face", _tip.Panel.StylesHandlers.FontFamily.Descriptor.Value,
+                "a button drawn with an icon font would turn its tooltip into symbols: the bubble reads "
+                + "the window's font, as a system tooltip does");
+            Assert.AreEqual(15, _tip.Panel.StylesHandlers.FontSize.Descriptor.Value);
+        }
+
+        [TestMethod]
+        public void ACaptionStillTakesAFontAStylesheetGivesItsPanel()
+        {
+            _button.Styles.FontFamily = new FontFamilyStyleDescriptor { Value = "Icon Glyphs" };
+            _tip.Panel.Styles.FontFamily = new FontFamilyStyleDescriptor { Value = "Caption Face" };
+            _tip.Panel.Invalidate();
+
+            Layout();
+
+            Assert.AreEqual("Caption Face", _tip.Panel.StylesHandlers.FontFamily.Descriptor.Value);
+        }
+
+        [TestMethod]
+        public void ExplainingTheCaptionsFontNamesTheRoot()
+        {
+            _root.Styles.FontFamily = new FontFamilyStyleDescriptor { Value = "Body Face" };
+            _root.Invalidate();
+            _button.Styles.FontFamily = new FontFamilyStyleDescriptor { Value = "Icon Glyphs" };
+            _button.Invalidate();
+
+            Layout();
+
+            Assert.AreSame(_root, _surface.ExplainStyles(_tip.Panel).InheritedFrom(StyleIdentifier.FONT_FAMILY));
+        }
 
         [TestMethod]
         public void ItTakesItsTargetFromTheElementItIsDeclaredIn()

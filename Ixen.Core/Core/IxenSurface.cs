@@ -510,9 +510,9 @@ namespace Ixen.Core
                 }
                 VisualElement origin = null;
 
-                for (VisualElement ancestor = element.Parent;
+                for (VisualElement ancestor = InheritsFrom(element);
                     ancestor?.StylesHandlers != null && ReferenceEquals(handlerOf(ancestor.StylesHandlers), handler);
-                    ancestor = ancestor.Parent)
+                    ancestor = InheritsFrom(ancestor))
                 {
                     origin = ancestor;
                 }
@@ -528,6 +528,18 @@ namespace Ixen.Core
             }
 
             return trace;
+        }
+
+        private static VisualElement InheritsFrom(VisualElement element)
+        {
+            VisualElement parent = element.Parent;
+
+            while (element.InheritsFromRoot && parent?.Parent != null)
+            {
+                parent = parent.Parent;
+            }
+
+            return parent;
         }
 
         private StyleTrace Explain(VisualElement element)

@@ -376,6 +376,24 @@ namespace Ixen.Core.Visual
         public bool Modal { get; set; }
         public bool AllowDrop { get; set; }
 
+        private bool _inheritsFromRoot;
+
+        public bool InheritsFromRoot
+        {
+            get => _inheritsFromRoot;
+            set
+            {
+                if (value == _inheritsFromRoot)
+                {
+                    return;
+                }
+
+                _inheritsFromRoot = value;
+
+                Invalidate();
+            }
+        }
+
         private string _shortcut;
         private Input.KeyShortcut _parsedShortcut;
 

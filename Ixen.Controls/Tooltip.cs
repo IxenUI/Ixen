@@ -25,6 +25,7 @@ namespace Ixen.Controls
         {
             TypeName = nameof(Tooltip);
             Role = AccessibleRole.Presentation;
+            InheritsFromRoot = true;
 
             Styles.Layout = new LayoutStyleDescriptor { Type = LayoutType.Fixed };
             Styles.Width = new WidthStyleDescriptor { Unit = SizeUnit.Pixels, Value = 0 };

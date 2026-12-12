@@ -441,6 +441,14 @@ namespace Ixen.Core.Visual.Computers
                 return;
             }
 
+            if (element.InheritsFromRoot)
+            {
+                while (parent.Parent != null)
+                {
+                    parent = parent.Parent;
+                }
+            }
+
             VisualElementStylesHandlers handlers = element.StylesHandlers;
             VisualElementStylesHandlers from = parent.StylesHandlers;
 
