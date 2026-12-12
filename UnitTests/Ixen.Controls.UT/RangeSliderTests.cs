@@ -224,6 +224,110 @@ namespace Ixen.Controls.UT
         }
 
         [TestMethod]
+        public void ADragCommitsOnceWhenItEnds()
+        {
+            int commits = 0;
+            _range.ValueCommitted += (sender, e) => commits++;
+            _range.Lower = 20;
+            _range.Upper = 80;
+            Layout();
+
+            Press(0.2f);
+            _surface.PointerMove(At(0.3f), _range.Y + 10);
+            _surface.PointerMove(At(0.4f), _range.Y + 10);
+
+            Assert.IsTrue(_range.IsInteracting);
+            Assert.AreEqual(0, commits, "a loop that restarts playback on commit must not restart at every move");
+
+            Release(0.4f);
+
+            Assert.IsFalse(_range.IsInteracting);
+            Assert.AreEqual(1, commits);
+            Assert.AreEqual(40f, _range.Lower);
+        }
+
+        [TestMethod]
+        public void APressThatChangesNothingCommitsNothing()
+        {
+            int commits = 0;
+            _range.ValueCommitted += (sender, e) => commits++;
+            _range.Lower = 20;
+            _range.Upper = 80;
+            Layout();
+
+            Press(0.2f);
+            Release(0.2f);
+
+            Assert.AreEqual(0, commits);
+        }
+
+        [TestMethod]
+        public void AKeyOrAReaderCommitsAtOnce()
+        {
+            int commits = 0;
+            _range.ValueCommitted += (sender, e) => commits++;
+            Layout();
+
+            _surface.Focus(_range.UpperThumb);
+            _surface.KeyDown(Key.Left, KeyModifiers.None);
+
+            Assert.AreEqual(1, commits);
+
+            _surface.KeyDown(Key.End, KeyModifiers.None);
+            _surface.KeyDown(Key.End, KeyModifiers.None);
+
+            Assert.AreEqual(2, commits, "a key that moves nothing commits nothing");
+
+            Assert.IsTrue(_surface.Perform(Node(_range.LowerThumb), AccessibleActions.SetRangeValue, "30"));
+
+            Assert.AreEqual(3, commits);
+        }
+
+        [TestMethod]
+        public void AnAssignmentWhileAThumbIsHeldDoesNotPullItBack()
+        {
+            _range.Lower = 20;
+            _range.Upper = 80;
+            Layout();
+
+            Press(0.2f);
+            _surface.PointerMove(At(0.5f), _range.Y + 10);
+
+            _range.Lower = 20;
+            _range.Upper = 90;
+
+            Assert.AreEqual(50f, _range.Lower, "a bound loop replayed by a playback clock must not fight the hand");
+            Assert.AreEqual(80f, _range.Upper);
+
+            Release(0.5f);
+            _range.Upper = 90;
+
+            Assert.AreEqual(90f, _range.Upper, "once released, assignments apply again");
+        }
+
+        [TestMethod]
+        public void TheBufferedPartSpansFromTheStart()
+        {
+            _range.Buffered = 70;
+            Layout();
+
+            VisualElement buffer = _range.ChildElements.Single(c => c.TypeName == Slider.BUFFER);
+
+            Assert.AreEqual(At(0f), buffer.X, 0.5f);
+            Assert.AreEqual(_range.ContentWidth * 0.7f, buffer.ActualWidth, 0.5f);
+
+            _range.Buffered = 250;
+            Layout();
+
+            Assert.AreEqual(_range.ContentWidth, buffer.ActualWidth, 0.5f, "clamped to the track");
+
+            _range.Buffered = float.NaN;
+            Layout();
+
+            Assert.AreEqual(0f, buffer.ActualWidth, "no buffer by default");
+        }
+
+        [TestMethod]
         public void TheSlidersThemeDressesIt()
         {
             var registry = new StyleRegistry();

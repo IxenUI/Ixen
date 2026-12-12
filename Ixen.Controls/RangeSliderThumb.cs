@@ -32,7 +32,7 @@ namespace Ixen.Controls
 
         bool IAccessibleRange.CanSetValue => IsEnabled;
 
-        void IAccessibleRange.SetValue(float value) => _owner.Move(this, value);
+        void IAccessibleRange.SetValue(float value) => _owner.Commit(this, value);
 
         private void OnKeyDown(object sender, KeyEventArgs args)
         {
@@ -44,33 +44,33 @@ namespace Ixen.Controls
                 case Key.Left:
                 case Key.Down:
                     args.Handled = true;
-                    _owner.Move(this, value - amount);
+                    _owner.Commit(this, value - amount);
                     break;
 
                 case Key.Right:
                 case Key.Up:
                     args.Handled = true;
-                    _owner.Move(this, value + amount);
+                    _owner.Commit(this, value + amount);
                     break;
 
                 case Key.PageDown:
                     args.Handled = true;
-                    _owner.Move(this, value - (amount * 10));
+                    _owner.Commit(this, value - (amount * 10));
                     break;
 
                 case Key.PageUp:
                     args.Handled = true;
-                    _owner.Move(this, value + (amount * 10));
+                    _owner.Commit(this, value + (amount * 10));
                     break;
 
                 case Key.Home:
                     args.Handled = true;
-                    _owner.Move(this, _owner.BoundBelow(this));
+                    _owner.Commit(this, _owner.BoundBelow(this));
                     break;
 
                 case Key.End:
                     args.Handled = true;
-                    _owner.Move(this, _owner.BoundAbove(this));
+                    _owner.Commit(this, _owner.BoundAbove(this));
                     break;
             }
         }

@@ -11,8 +11,10 @@ namespace Ixen.Controls
     {
         public event EventHandler<EventArgs> LowerChanged;
         public event EventHandler<EventArgs> UpperChanged;
+        public event EventHandler<EventArgs> ValueCommitted;
 
         private readonly VisualElement _track;
+        private readonly VisualElement _buffer;
         private readonly VisualElement _fill;
         private readonly RangeSliderThumb _lowerThumb;
         private readonly RangeSliderThumb _upperThumb;
@@ -24,6 +26,10 @@ namespace Ixen.Controls
         private float _upper = float.PositiveInfinity;
         private bool _vertical;
         private RangeSliderThumb _active;
+        private bool _holding;
+        private float _heldLower;
+        private float _heldUpper;
+        private float _buffered = float.NaN;
 
         public RangeSlider()
         {
@@ -33,17 +39,38 @@ namespace Ixen.Controls
             Styles.Layout = new LayoutStyleDescriptor { Type = LayoutType.Absolute };
 
             _track = new VisualElement { TypeName = Slider.TRACK, Role = AccessibleRole.Presentation };
+            _buffer = new VisualElement { TypeName = Slider.BUFFER, Role = AccessibleRole.Presentation };
             _fill = new VisualElement { TypeName = Slider.FILL, Role = AccessibleRole.Presentation };
             _lowerThumb = new RangeSliderThumb(this, true) { Label = "minimum" };
             _upperThumb = new RangeSliderThumb(this, false) { Label = "maximum" };
 
-            AddChildren(_track, _fill, _lowerThumb, _upperThumb);
+            AddChildren(_track, _buffer, _fill, _lowerThumb, _upperThumb);
 
             Orient();
 
             PointerDown += OnPointerDown;
+            PointerUp += OnPointerUp;
             PointerDragStart += OnDrag;
             PointerDrag += OnDrag;
+            PointerDragEnd += OnDragEnd;
+        }
+
+        public bool IsInteracting => _holding;
+
+        public float Buffered
+        {
+            get => _buffered;
+            set
+            {
+                if (value.Equals(_buffered))
+                {
+                    return;
+                }
+
+                _buffered = value;
+
+                Layout();
+            }
         }
 
         public VisualElement LowerThumb => _lowerThumb;
@@ -116,6 +143,11 @@ namespace Ixen.Controls
             get => Clamp(Snap(_lower), _minimum, _maximum);
             set
             {
+                if (_holding)
+                {
+                    return;
+                }
+
                 _lower = value;
 
                 Layout();
@@ -133,6 +165,11 @@ namespace Ixen.Controls
             }
             set
             {
+                if (_holding)
+                {
+                    return;
+                }
+
                 _upper = value;
 
                 Layout();
@@ -174,6 +211,45 @@ namespace Ixen.Controls
             UpperChanged?.Invoke(this, EventArgs.Empty);
         }
 
+        internal void Commit(RangeSliderThumb thumb, float value)
+        {
+            float before = ValueOf(thumb);
+
+            Move(thumb, value);
+
+            if (ValueOf(thumb) != before)
+            {
+                ValueCommitted?.Invoke(this, EventArgs.Empty);
+            }
+        }
+
+        private void Hold()
+        {
+            if (_holding)
+            {
+                return;
+            }
+
+            _holding = true;
+            _heldLower = Lower;
+            _heldUpper = Upper;
+        }
+
+        private void Release()
+        {
+            if (!_holding)
+            {
+                return;
+            }
+
+            _holding = false;
+
+            if (Lower != _heldLower || Upper != _heldUpper)
+            {
+                ValueCommitted?.Invoke(this, EventArgs.Empty);
+            }
+        }
+
         private float Snap(float value)
         {
             if (_step <= 0 || float.IsInfinity(value))
@@ -205,7 +281,7 @@ namespace Ixen.Controls
 
         private void Orient()
         {
-            foreach (VisualElement element in new VisualElement[] { this, _track, _fill, _lowerThumb, _upperThumb })
+            foreach (VisualElement element in new VisualElement[] { this, _track, _buffer, _fill, _lowerThumb, _upperThumb })
             {
                 element.ToggleState(Slider.VERTICAL, _vertical);
                 element.ToggleState(Slider.HORIZONTAL, !_vertical);
@@ -215,6 +291,11 @@ namespace Ixen.Controls
             _track.Styles.Right = _vertical ? new RightStyleDescriptor() : new RightStyleDescriptor { Unit = SizeUnit.Pixels, Value = 0 };
             _track.Styles.Top = _vertical ? new TopStyleDescriptor { Unit = SizeUnit.Pixels, Value = 0 } : new TopStyleDescriptor();
             _track.Styles.Bottom = _vertical ? new BottomStyleDescriptor { Unit = SizeUnit.Pixels, Value = 0 } : new BottomStyleDescriptor();
+
+            _buffer.Styles.Left = _vertical ? new LeftStyleDescriptor() : new LeftStyleDescriptor { Unit = SizeUnit.Pixels, Value = 0 };
+            _buffer.Styles.Width = _vertical ? new WidthStyleDescriptor() : new WidthStyleDescriptor { Unit = SizeUnit.Percents, Value = 0 };
+            _buffer.Styles.Bottom = _vertical ? new BottomStyleDescriptor { Unit = SizeUnit.Pixels, Value = 0 } : new BottomStyleDescriptor();
+            _buffer.Styles.Height = _vertical ? new HeightStyleDescriptor { Unit = SizeUnit.Percents, Value = 0 } : new HeightStyleDescriptor();
 
             _fill.Styles.Left = _vertical ? new LeftStyleDescriptor() : new LeftStyleDescriptor { Unit = SizeUnit.Percents, Value = 0 };
             _fill.Styles.Width = _vertical ? new WidthStyleDescriptor() : new WidthStyleDescriptor { Unit = SizeUnit.Percents, Value = 0 };
@@ -241,7 +322,7 @@ namespace Ixen.Controls
                 };
             }
 
-            foreach (VisualElement part in new VisualElement[] { _track, _fill, _lowerThumb, _upperThumb })
+            foreach (VisualElement part in new VisualElement[] { _track, _buffer, _fill, _lowerThumb, _upperThumb })
             {
                 part.Invalidate();
             }
@@ -255,9 +336,11 @@ namespace Ixen.Controls
             float upper = Upper;
             float from = FractionOf(lower) * 100;
             float to = FractionOf(upper) * 100;
+            float buffered = float.IsNaN(_buffered) ? 0 : Clamp(FractionOf(_buffered), 0, 1) * 100;
 
             if (_vertical)
             {
+                _buffer.Styles.Height.Value = buffered;
                 _fill.Styles.Bottom.Value = from;
                 _fill.Styles.Height.Value = to - from;
                 _lowerThumb.Styles.Top.Value = 100 - from;
@@ -265,6 +348,7 @@ namespace Ixen.Controls
             }
             else
             {
+                _buffer.Styles.Width.Value = buffered;
                 _fill.Styles.Left.Value = from;
                 _fill.Styles.Width.Value = to - from;
                 _lowerThumb.Styles.Left.Value = from;
@@ -274,6 +358,7 @@ namespace Ixen.Controls
             _lowerThumb.AccessibleValue = lower.ToString(CultureInfo.InvariantCulture);
             _upperThumb.AccessibleValue = upper.ToString(CultureInfo.InvariantCulture);
 
+            _buffer.InvalidateLayout();
             InvalidateLayout();
         }
 
@@ -325,8 +410,13 @@ namespace Ixen.Controls
                 : Nearest(value);
 
             Host?.Focus(_active);
+            Hold();
             Move(_active, value);
         }
+
+        private void OnPointerUp(object sender, PointerEventArgs args) => Release();
+
+        private void OnDragEnd(object sender, DragEventArgs args) => Release();
 
         private void OnDrag(object sender, DragEventArgs args)
         {
