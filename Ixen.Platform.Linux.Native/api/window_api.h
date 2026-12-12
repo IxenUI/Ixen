@@ -23,6 +23,8 @@ IXEN_API_ENTRY void WA_FreePicked(char* result);
 IXEN_API_ENTRY void WA_SetWindowAcceptsFiles(NativeWindow* window, int accepts);
 IXEN_API_ENTRY void WA_SetWindowState(NativeWindow* window, int command);
 IXEN_API_ENTRY int WA_GetWindowState(NativeWindow* window);
+IXEN_API_ENTRY int WA_SetWindowPlacement(NativeWindow* window, int x, int y, int width, int height, int maximized);
+IXEN_API_ENTRY int WA_GetWindowPlacement(NativeWindow* window, int* values);
 IXEN_API_ENTRY void WA_RegisterDropCallBack(NativeWindow* window, void callBack(int, int, const char*));
 IXEN_API_ENTRY void WA_RegisterDragCallBack(NativeWindow* window, int callBack(int, int, int, const char*));
 IXEN_API_ENTRY void WA_AccessibilityUpdateRange(NativeWindow* window, int identifier, int hasRange, double minimum, double maximum, double value, double step);

@@ -90,6 +90,12 @@ namespace Ixen.Platform.Linux.NativeApi
         [DllImport(LIB_NAME, EntryPoint = "WA_GetWindowState", CallingConvention = CallingConvention.Cdecl)]
         public static extern int GetWindowState(IntPtr windowPtr);
 
+        [DllImport(LIB_NAME, EntryPoint = "WA_SetWindowPlacement", CallingConvention = CallingConvention.Cdecl)]
+        public static extern int SetWindowPlacement(IntPtr windowPtr, int x, int y, int width, int height, int maximized);
+
+        [DllImport(LIB_NAME, EntryPoint = "WA_GetWindowPlacement", CallingConvention = CallingConvention.Cdecl)]
+        public static extern int GetWindowPlacement(IntPtr windowPtr, [Out] int[] values);
+
         [DllImport(LIB_NAME, EntryPoint = "WA_RegisterDropCallBack", CallingConvention = CallingConvention.Cdecl)]
         public static extern void RegisterDropCallBack(IntPtr windowPtr, [MarshalAs(UnmanagedType.FunctionPtr)] OnDropCallBack callback);
 

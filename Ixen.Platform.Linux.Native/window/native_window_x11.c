@@ -82,6 +82,11 @@ struct X11Window
     Atom activeWindow;
     int hiddenByApplication;
     Atom icccmState;
+    int hasNormal;
+    int normalX;
+    int normalY;
+    int normalWidth;
+    int normalHeight;
 
     int acceptsFiles;
     Window dragSource;
@@ -243,6 +248,31 @@ static void SyncOrigin(X11Window* window)
     {
         Atspi_SetOrigin(window->accessibility, x, y);
     }
+}
+
+static int X11_GetState(NativeWindow* handle);
+
+static void RememberNormal(X11Window* window)
+{
+    if (!window->mapped || (X11_GetState((NativeWindow*)window) & (IXEN_STATE_MAXIMIZED | IXEN_STATE_MINIMIZED)) != 0)
+    {
+        return;
+    }
+
+    int x = 0;
+    int y = 0;
+    Window child = 0;
+
+    if (!XTranslateCoordinates(window->display, window->window, window->root, 0, 0, &x, &y, &child))
+    {
+        return;
+    }
+
+    window->hasNormal = 1;
+    window->normalX = x;
+    window->normalY = y;
+    window->normalWidth = window->width;
+    window->normalHeight = window->height;
 }
 
 static void ApplyTitle(X11Window* window, const char* title)
@@ -1228,11 +1258,13 @@ static void Dispatch(X11Window* window, XEvent* event)
             }
 
             SyncOrigin(window);
+            RememberNormal(window);
             break;
 
         case MapNotify:
             window->mapped = 1;
             window->dirty = 1;
+            RememberNormal(window);
             break;
 
         case UnmapNotify:
@@ -1902,6 +1934,97 @@ static int X11_GetState(NativeWindow* handle)
     return state;
 }
 
+static int X11_SetPlacement(NativeWindow* handle, int x, int y, int width, int height, int maximized)
+{
+    X11Window* window = (X11Window*)handle;
+
+    if (window == NULL || window->window == 0)
+    {
+        return 0;
+    }
+
+    int applied = 0;
+
+    if (width > 0 && height > 0)
+    {
+        int screenWidth = DisplayWidth(window->display, window->screen);
+        int screenHeight = DisplayHeight(window->display, window->screen);
+
+        if (x < screenWidth && y < screenHeight && x + width > 0 && y + height > 0)
+        {
+            XSizeHints* hints = XAllocSizeHints();
+
+            if (hints != NULL)
+            {
+                hints->flags = USPosition | USSize | PWinGravity;
+                hints->x = x;
+                hints->y = y;
+                hints->width = width;
+                hints->height = height;
+                hints->win_gravity = StaticGravity;
+
+                XSetWMNormalHints(window->display, window->window, hints);
+                XFree(hints);
+            }
+
+            XMoveResizeWindow(window->display, window->window, x, y, (unsigned int)width, (unsigned int)height);
+
+            window->width = width;
+            window->height = height;
+            window->hasNormal = 1;
+            window->normalX = x;
+            window->normalY = y;
+            window->normalWidth = width;
+            window->normalHeight = height;
+            applied = 1;
+        }
+    }
+
+    if (maximized)
+    {
+        Atom states[2] = { window->wmMaximizedVert, window->wmMaximizedHorz };
+
+        if (window->mapped)
+        {
+            SendWmState(window, 1, states[0], states[1]);
+        }
+        else
+        {
+            XChangeProperty(window->display, window->window, window->wmState, XA_ATOM, 32, PropModeReplace,
+                (unsigned char*)states, 2);
+        }
+    }
+
+    XFlush(window->display);
+
+    return applied;
+}
+
+static int X11_GetPlacement(NativeWindow* handle, int* values)
+{
+    X11Window* window = (X11Window*)handle;
+
+    if (window == NULL || window->window == 0)
+    {
+        return 0;
+    }
+
+    RememberNormal(window);
+
+    if (!window->hasNormal)
+    {
+        return 0;
+    }
+
+    values[0] = window->normalX;
+    values[1] = window->normalY;
+    values[2] = window->normalWidth;
+    values[3] = window->normalHeight;
+    values[4] = (X11_GetState(handle) & IXEN_STATE_MAXIMIZED) != 0 ? 1 : 0;
+
+    return 1;
+}
+
 static void X11_ParentHandle(NativeWindow* handle, char* buffer, int size)
 {
     X11Window* window = (X11Window*)handle;
@@ -1960,5 +2083,7 @@ const NativeBackend X11_Backend =
     X11_RegisterDropCallBack,
     X11_RegisterDragCallBack,
     X11_SetState,
-    X11_GetState
+    X11_GetState,
+    X11_SetPlacement,
+    X11_GetPlacement
 };

@@ -392,6 +392,16 @@ int NW_GetWindowState(NativeWindow* window)
     return window == NULL ? 0 : window->backend->getState(window);
 }
 
+int NW_SetWindowPlacement(NativeWindow* window, int x, int y, int width, int height, int maximized)
+{
+    return window == NULL ? 0 : window->backend->setPlacement(window, x, y, width, height, maximized);
+}
+
+int NW_GetWindowPlacement(NativeWindow* window, int* values)
+{
+    return window == NULL || values == NULL ? 0 : window->backend->getPlacement(window, values);
+}
+
 void NW_RegisterDropCallBack(NativeWindow* window, void callBack(int, int, const char*))
 {
     if (window != NULL)

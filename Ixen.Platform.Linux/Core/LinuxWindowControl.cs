@@ -9,13 +9,15 @@ namespace Ixen.Platform.Linux
     internal sealed class LinuxWindowControl : IWindowControl
     {
         private readonly Func<IntPtr> _handle;
+        private readonly Func<WindowPlacement> _placement;
         private readonly Action _close;
 
         private LinuxWindowState _state;
 
-        internal LinuxWindowControl(Func<IntPtr> handle, Action close)
+        internal LinuxWindowControl(Func<IntPtr> handle, Func<WindowPlacement> placement, Action close)
         {
             _handle = handle;
+            _placement = placement;
             _close = close;
         }
 
@@ -36,7 +38,7 @@ namespace Ixen.Platform.Linux
             }
         }
 
-        public WindowPlacement Placement => null;
+        public WindowPlacement Placement => _placement();
 
         public IReadOnlyList<Command> TaskbarButtons { get; set; } = Array.Empty<Command>();
 

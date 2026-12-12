@@ -78,6 +78,8 @@ int NW_PickFiles(NativeWindow* window, int kind, const char* title, const char* 
 void NW_SetAcceptsFiles(NativeWindow* window, int accepts);
 void NW_SetWindowState(NativeWindow* window, int command);
 int NW_GetWindowState(NativeWindow* window);
+int NW_SetWindowPlacement(NativeWindow* window, int x, int y, int width, int height, int maximized);
+int NW_GetWindowPlacement(NativeWindow* window, int* values);
 void NW_RegisterDropCallBack(NativeWindow* window, void callBack(int, int, const char*));
 void NW_RegisterDragCallBack(NativeWindow* window, int callBack(int, int, int, const char*));
 void NW_AccessibilityUpdateRange(NativeWindow* window, int identifier, int hasRange, double minimum,

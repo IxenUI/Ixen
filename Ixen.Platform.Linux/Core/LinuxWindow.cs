@@ -73,8 +73,10 @@ namespace Ixen.Platform.Linux
             }
 
             _ixenSurface.TitleChanged += OnTitleChanged;
-            _control = new LinuxWindowControl(() => _windowPtr, () => _ixenSurface.Post(CloseNow));
+            _control = new LinuxWindowControl(() => _windowPtr, ReadPlacement, () => _ixenSurface.Post(CloseNow));
             _ixenSurface.Window = _control;
+
+            ApplyPlacement(_ixenSurface.InitOptions);
 
             if (_ixenSurface.Files == null)
             {
@@ -172,13 +174,42 @@ namespace Ixen.Platform.Linux
             }
         }
 
-        private void ApplyStartState()
+        private WindowPlacement _closedPlacement;
+
+        private void ApplyPlacement(IxenSurfaceInitOptions options)
         {
-            if (_ixenSurface.InitOptions.Maximized)
+            WindowPlacement placement = options.Placement;
+            bool maximized = options.Maximized || (placement != null && placement.Maximized);
+
+            if (placement != null
+                && LinuxApi.SetWindowPlacement(_windowPtr, placement.X, placement.Y, placement.Width, placement.Height,
+                    maximized ? 1 : 0) != 0)
             {
-                _control.Maximize();
+                return;
             }
 
+            if (maximized)
+            {
+                LinuxApi.SetWindowPlacement(_windowPtr, 0, 0, 0, 0, 1);
+            }
+        }
+
+        private WindowPlacement ReadPlacement()
+        {
+            if (_windowPtr == IntPtr.Zero)
+            {
+                return _closedPlacement;
+            }
+
+            var values = new int[5];
+
+            return LinuxApi.GetWindowPlacement(_windowPtr, values) == 0
+                ? null
+                : new WindowPlacement(values[0], values[1], values[2], values[3], values[4] != 0);
+        }
+
+        private void ApplyStartState()
+        {
             if (_ixenSurface.InitOptions.Topmost)
             {
                 _control.Topmost = true;
@@ -408,6 +439,7 @@ namespace Ixen.Platform.Linux
 
             if (_windowPtr != IntPtr.Zero)
             {
+                _closedPlacement = ReadPlacement();
                 LinuxApi.DestroyWindow(_windowPtr);
                 _windowPtr = IntPtr.Zero;
             }

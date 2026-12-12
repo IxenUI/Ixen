@@ -2174,6 +2174,31 @@ static int WL_GetState(NativeWindow* handle)
     return window != NULL && window->maximized ? IXEN_STATE_MAXIMIZED : 0;
 }
 
+static int WL_SetPlacement(NativeWindow* handle, int x, int y, int width, int height, int maximized)
+{
+    (void)x;
+    (void)y;
+    (void)width;
+    (void)height;
+
+    WLWindow* window = (WLWindow*)handle;
+
+    if (window != NULL && window->toplevel != NULL && maximized)
+    {
+        xdg_toplevel_set_maximized(window->toplevel);
+    }
+
+    return 0;
+}
+
+static int WL_GetPlacement(NativeWindow* handle, int* values)
+{
+    (void)handle;
+    (void)values;
+
+    return 0;
+}
+
 static void WL_AccessibilityNotifyText(NativeWindow* handle, int identifier, int inserted, int offset,
     int length, const char* text)
 {
@@ -2219,5 +2244,7 @@ const NativeBackend WL_Backend =
     WL_RegisterDropCallBack,
     WL_RegisterDragCallBack,
     WL_SetState,
-    WL_GetState
+    WL_GetState,
+    WL_SetPlacement,
+    WL_GetPlacement
 };

@@ -92,6 +92,16 @@ int WA_GetWindowState(NativeWindow* window)
     return NW_GetWindowState(window);
 }
 
+int WA_SetWindowPlacement(NativeWindow* window, int x, int y, int width, int height, int maximized)
+{
+    return NW_SetWindowPlacement(window, x, y, width, height, maximized);
+}
+
+int WA_GetWindowPlacement(NativeWindow* window, int* values)
+{
+    return NW_GetWindowPlacement(window, values);
+}
+
 void WA_RegisterDropCallBack(NativeWindow* window, void callBack(int, int, const char*))
 {
     NW_RegisterDropCallBack(window, callBack);
