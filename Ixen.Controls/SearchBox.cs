@@ -12,6 +12,8 @@ namespace Ixen.Controls
         public const string POPUP = "SearchPopup";
         public const string SUGGESTIONS = "SearchSuggestions";
         public const string SUGGESTION = "SearchSuggestion";
+        public const string SUGGESTION_TEXT = "SearchSuggestionText";
+        public const string SUGGESTION_MATCH = "SearchSuggestionMatch";
         public const string ACTIVE = "active";
 
         public event EventHandler<EventArgs> QueryChanged;
@@ -25,6 +27,7 @@ namespace Ixen.Controls
         private readonly List<string> _suggestions = new();
 
         private int _highlighted = -1;
+        private bool _highlightsMatch = true;
         private bool _open;
         private bool _wanted;
         private bool _quiet;
@@ -82,6 +85,21 @@ namespace Ixen.Controls
             set => _field.Placeholder = value;
         }
 
+        public bool HighlightsMatch
+        {
+            get => _highlightsMatch;
+            set
+            {
+                if (_highlightsMatch == value)
+                {
+                    return;
+                }
+
+                _highlightsMatch = value;
+                Mark();
+            }
+        }
+
         public bool IsOpen => _open;
 
         private bool Focused => Host != null && Host.FocusedElement == _field;
@@ -114,6 +132,8 @@ namespace Ixen.Controls
             while (_rows.Count < _suggestions.Count)
             {
                 var row = new VisualElement { TypeName = SUGGESTION, Role = AccessibleRole.ListItem };
+                row.Styles.Layout = new LayoutStyleDescriptor { Type = LayoutType.Row };
+                row.AddChildren(Part(SUGGESTION_TEXT), Part(SUGGESTION_MATCH), Part(SUGGESTION_TEXT));
 
                 row.PointerDown += OnRowDown;
                 row.PointerUp += OnRowUp;
@@ -127,13 +147,59 @@ namespace Ixen.Controls
             {
                 bool used = i < _suggestions.Count;
 
-                _rows[i].Text = used ? _suggestions[i] : null;
+                _rows[i].Label = used ? _suggestions[i] : null;
                 _rows[i].Styles.Visibility = new VisibilityStyleDescriptor
                 {
                     Value = used ? Visibility.Visible : Visibility.Hidden
                 };
                 _rows[i].Styles.Height = used ? new HeightStyleDescriptor() : new HeightStyleDescriptor { Unit = SizeUnit.Pixels, Value = 0 };
                 _rows[i].Invalidate();
+            }
+
+            Mark();
+        }
+
+        private static VisualElement Part(string typeName)
+        {
+            var part = new VisualElement { TypeName = typeName, Role = AccessibleRole.Presentation };
+            part.Styles.Width = new WidthStyleDescriptor { Unit = SizeUnit.Content };
+            part.Styles.Height = new HeightStyleDescriptor { Unit = SizeUnit.Content };
+            part.Styles.TextWrap = new TextWrapStyleDescriptor { Value = TextWrap.NoWrap };
+
+            return part;
+        }
+
+        private void Mark()
+        {
+            string query = _field.Text ?? string.Empty;
+
+            for (int i = 0; i < _rows.Count; i++)
+            {
+                string text = i < _suggestions.Count ? _suggestions[i] ?? string.Empty : string.Empty;
+                int at = _highlightsMatch && query.Length > 0
+                    ? text.IndexOf(query, StringComparison.CurrentCultureIgnoreCase)
+                    : -1;
+                int length = at < 0 ? 0 : Math.Min(query.Length, text.Length - at);
+
+                if (at < 0)
+                {
+                    at = text.Length;
+                }
+
+                SetPart(_rows[i].ChildElements[0], text.Substring(0, at));
+                SetPart(_rows[i].ChildElements[1], text.Substring(at, length));
+                SetPart(_rows[i].ChildElements[2], text.Substring(at + length));
+            }
+        }
+
+        private static void SetPart(VisualElement part, string text)
+        {
+            string value = text.Length == 0 ? null : text;
+
+            if (part.Text != value)
+            {
+                part.Text = value;
+                part.InvalidateLayout();
             }
         }
 
@@ -223,6 +289,7 @@ namespace Ixen.Controls
                 _wanted = true;
             }
 
+            Mark();
             QueryChanged?.Invoke(this, EventArgs.Empty);
         }
 

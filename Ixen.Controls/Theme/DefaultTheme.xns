@@ -890,6 +890,10 @@ $control_focus_soft:   #EEF1FE
     background: $control_surface_over
 }
 
+#SearchSuggestionMatch {
+    font-weight: bold
+}
+
 #NumericUpDown {
     width: 120px
     height: ?

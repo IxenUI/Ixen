@@ -25,6 +25,7 @@ namespace Ixen.Controls.UT
         private readonly List<string> _chosen = new();
         private readonly List<string> _submitted = new();
         private int _queries;
+        private bool _late;
 
         [TestInitialize]
         public void Setup()
@@ -40,6 +41,12 @@ namespace Ixen.Controls.UT
             _search.QueryChanged += (sender, e) =>
             {
                 _queries++;
+
+                if (_late)
+                {
+                    return;
+                }
+
                 string query = _search.Query ?? string.Empty;
                 _search.SetSuggestions(query.Length == 0
                     ? new string[0]
@@ -239,6 +246,68 @@ namespace Ixen.Controls.UT
             Assert.IsTrue(node.States.HasFlag(AccessibleStates.Expanded));
             Assert.IsTrue(Walk(node).Any(n => n.Role == AccessibleRole.List));
             Assert.AreEqual(4, Walk(node).Count(n => n.Role == AccessibleRole.ListItem));
+        }
+
+        private string Parts(int index)
+            => string.Join("|", Row(index).ChildElements.Select(part => part.Text ?? string.Empty));
+
+        [TestMethod]
+        public void WhatWasTypedIsDrawnInBoldInEachSuggestion()
+        {
+            _search.QueryChanged += (sender, e) => _search.SetSuggestions(new[] { "The Wall", "Wish You Were Here", "Rew" });
+
+            Type("w");
+
+            Assert.AreEqual("The |W|all", Parts(0), "the first place it appears, whatever the case");
+            Assert.AreEqual("|W|ish You Were Here", Parts(1));
+            Assert.AreEqual("Re|w|", Parts(2));
+
+            VisualElement match = Row(0).ChildElements[1];
+            VisualElement before = Row(0).ChildElements[0];
+
+            Assert.AreEqual("700", _surface.ExplainStyles(match).ComputedValueOf("font-weight"));
+            Assert.AreEqual("400", _surface.ExplainStyles(before).ComputedValueOf("font-weight"));
+            Assert.AreEqual(before.X + before.ActualWidth, match.X, 0.01f, "the bold part follows the text before it");
+            float withSpace = before.ActualWidth;
+
+            before.Text = "The";
+            before.InvalidateLayout();
+            Layout();
+
+            Assert.IsTrue(withSpace > before.ActualWidth + 1, "the space at the end of 'The ' keeps its width");
+        }
+
+        [TestMethod]
+        public void TheBoldPartFollowsTheTypingAndCanBeTurnedOff()
+        {
+            Type("a");
+
+            Assert.AreEqual("|A|bbey Road", Parts(0));
+
+            _late = true;
+            Type("b");
+
+            Assert.AreEqual("Abbey Road,Abraxas,Achtung Baby,Aja", string.Join(",", _search.Suggestions),
+                "the answer to 'ab' has not come yet");
+            Assert.AreEqual("|Ab|bey Road", Parts(0), "the bold part already follows what is typed");
+            Assert.AreEqual("Aja||", Parts(3), "and leaves a suggestion that no longer matches plain");
+
+            _search.HighlightsMatch = false;
+            Layout();
+
+            Assert.AreEqual("Abbey Road||", Parts(0));
+        }
+
+        [TestMethod]
+        public void AScreenReaderHearsTheWholeSuggestionOnce()
+        {
+            Type("ab");
+
+            AccessibleNode list = Walk(_surface.BuildAccessibilityTree()).First(n => n.Role == AccessibleRole.List);
+            List<AccessibleNode> items = list.Children.Where(n => n.Role == AccessibleRole.ListItem).ToList();
+
+            Assert.AreEqual("Abbey Road,Abraxas", string.Join(",", items.Select(n => n.Name)));
+            Assert.IsTrue(items.All(n => n.Children.Count == 0), "the pieces are not read a second time");
         }
 
         private static IEnumerable<AccessibleNode> Walk(AccessibleNode node)
