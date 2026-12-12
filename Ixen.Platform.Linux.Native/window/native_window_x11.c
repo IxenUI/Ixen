@@ -91,7 +91,7 @@ static const unsigned int CURSOR_SHAPES[CURSOR_COUNT] =
 {
     XC_left_ptr, XC_hand2, XC_xterm, XC_watch, XC_crosshair, XC_sb_h_double_arrow,
     XC_sb_v_double_arrow, XC_bottom_left_corner, XC_bottom_right_corner, XC_fleur,
-    XC_pirate, XC_question_arrow, XC_watch, 0
+    XC_pirate, XC_question_arrow, XC_watch, 0, XC_left_ptr, XC_pirate
 };
 
 static int Modifiers(unsigned int state)

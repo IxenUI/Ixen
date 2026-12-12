@@ -55,6 +55,8 @@ namespace Ixen.Core.UT.Native
             { "IXEN_CURSOR_HELP", "Cursor.Help" },
             { "IXEN_CURSOR_PROGRESS", "Cursor.Progress" },
             { "IXEN_CURSOR_HIDDEN", "Cursor.Hidden" },
+            { "IXEN_CURSOR_DROP", "Cursor.Drop" },
+            { "IXEN_CURSOR_NO_DROP", "Cursor.NoDrop" },
 
             { "IXEN_AXA_INVOKE", "Invoke" },
             { "IXEN_AXA_FOCUS", "Focus" },
@@ -93,7 +95,9 @@ namespace Ixen.Core.UT.Native
             { "IXEN_CURSOR_MOVE", "move" },
             { "IXEN_CURSOR_NOT_ALLOWED", "not-allowed" },
             { "IXEN_CURSOR_HELP", "help" },
-            { "IXEN_CURSOR_PROGRESS", "progress" }
+            { "IXEN_CURSOR_PROGRESS", "progress" },
+            { "IXEN_CURSOR_DROP", "dnd-move" },
+            { "IXEN_CURSOR_NO_DROP", "no-drop" }
         };
 
         private static string Read(string relative)
@@ -412,12 +416,14 @@ namespace Ixen.Core.UT.Native
 
             Assert.IsTrue(body.Success, "no CURSOR_NAMES table to read; the parser needs updating");
 
-            MatchCollection names = Regex.Matches(body.Groups[1].Value, @"""([^""]*)""");
+            MatchCollection names = Regex.Matches(body.Groups[1].Value, @"""([^""]*)""|NULL");
 
-            Assert.AreEqual(_cursorNames.Count, names.Count,
+            Assert.AreEqual(_cursorNames.Count + 1, names.Count,
                 "the table is one name per cursor, plus a null for the hidden one");
 
             Dictionary<string, int> defines = NativeDefines();
+
+            Assert.AreEqual("NULL", names[defines["IXEN_CURSOR_HIDDEN"]].Value, "the hidden cursor has no name");
 
             foreach (KeyValuePair<string, string> expected in _cursorNames)
             {

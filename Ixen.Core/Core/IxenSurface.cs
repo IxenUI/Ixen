@@ -1769,7 +1769,10 @@ namespace Ixen.Core
         private void SyncCursor()
         {
             VisualElement target = _pointerDispatcher.Captured ?? _pointerDispatcher.Hovered;
-            CursorKind resolved = CursorAt(target, out CursorImage image);
+            CursorImage image = null;
+            CursorKind resolved = _pointerDispatcher.Carrying
+                ? _pointerDispatcher.CarriedCanLand ? CursorKind.Drop : CursorKind.NoDrop
+                : CursorAt(target, out image);
 
             if (resolved == _cursor && ReferenceEquals(image, _cursorImage))
             {

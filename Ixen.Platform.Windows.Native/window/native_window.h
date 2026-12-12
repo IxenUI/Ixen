@@ -123,6 +123,7 @@ namespace IxenWindowsNative
         void Invalidate();
         void Wake();
         void SetCursorKind(int kind);
+        static HCURSOR DragCursor(int resource, LPCWSTR fallback);
         void SetCursorHandle(void* cursor);
         UINT GetDpi();
         bool CreateGlContext();

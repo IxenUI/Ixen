@@ -11,7 +11,8 @@
 const char* const CURSOR_NAMES[CURSOR_COUNT] =
 {
     "default", "pointer", "text", "wait", "crosshair", "ew-resize", "ns-resize",
-    "nesw-resize", "nwse-resize", "move", "not-allowed", "help", "progress", NULL
+    "nesw-resize", "nwse-resize", "move", "not-allowed", "help", "progress", NULL,
+    "dnd-move", "no-drop"
 };
 
 typedef struct NativeTimer

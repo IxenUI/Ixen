@@ -72,7 +72,10 @@ namespace Ixen.View.Android
                 case CursorKind.Move:
                     return PointerIconType.AllScroll;
                 case CursorKind.NotAllowed:
+                case CursorKind.NoDrop:
                     return PointerIconType.NoDrop;
+                case CursorKind.Drop:
+                    return PointerIconType.Grabbing;
                 case CursorKind.Help:
                     return PointerIconType.Help;
                 case CursorKind.Hidden:

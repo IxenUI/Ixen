@@ -115,6 +115,10 @@ namespace Ixen.Core.Input
         internal VisualElement Pressed => _pressed;
         internal VisualElement Captured => _captured;
 
+        internal bool Carrying => _dragging && _dragData != null && !_externalDrag;
+
+        internal bool CarriedCanLand => _dropTarget != null && _dropAccepted;
+
         internal int PointerCount => _pointers.Count;
         internal VisualElement PinchTarget => _pinching ? _pinchTarget : null;
 

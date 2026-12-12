@@ -42,6 +42,8 @@ namespace Ixen.Platform.Windows.NativeApi
                 case Ixen.Core.Visual.Styles.Descriptors.CursorKind.Help: return 11;
                 case Ixen.Core.Visual.Styles.Descriptors.CursorKind.Progress: return 12;
                 case Ixen.Core.Visual.Styles.Descriptors.CursorKind.Hidden: return 13;
+                case Ixen.Core.Visual.Styles.Descriptors.CursorKind.Drop: return 14;
+                case Ixen.Core.Visual.Styles.Descriptors.CursorKind.NoDrop: return 15;
                 default: return 0;
             }
         }

@@ -60,6 +60,8 @@ namespace Ixen.Core.UT.Native
             { "IXEN_CURSOR_HELP", "Cursor.Help" },
             { "IXEN_CURSOR_PROGRESS", "Cursor.Progress" },
             { "IXEN_CURSOR_HIDDEN", "Cursor.Hidden" },
+            { "IXEN_CURSOR_DROP", "Cursor.Drop" },
+            { "IXEN_CURSOR_NO_DROP", "Cursor.NoDrop" },
 
             { "IXEN_AXA_INVOKE", "Invoke" },
             { "IXEN_AXA_FOCUS", "Focus" },

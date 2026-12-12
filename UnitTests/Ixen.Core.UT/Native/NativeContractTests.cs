@@ -91,7 +91,9 @@ namespace Ixen.Core.UT.Native
             { "IXEN_CURSOR_NOT_ALLOWED", "NotAllowed" },
             { "IXEN_CURSOR_HELP", "Help" },
             { "IXEN_CURSOR_PROGRESS", "Progress" },
-            { "IXEN_CURSOR_HIDDEN", "Hidden" }
+            { "IXEN_CURSOR_HIDDEN", "Hidden" },
+            { "IXEN_CURSOR_DROP", "Drop" },
+            { "IXEN_CURSOR_NO_DROP", "NoDrop" }
         };
 
         private const string HEADER = @"Ixen.Platform.Windows.Native\window\native_window.h";

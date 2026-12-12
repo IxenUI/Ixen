@@ -34,6 +34,8 @@
 #define IXEN_CURSOR_HELP 11
 #define IXEN_CURSOR_PROGRESS 12
 #define IXEN_CURSOR_HIDDEN 13
+#define IXEN_CURSOR_DROP 14
+#define IXEN_CURSOR_NO_DROP 15
 
 typedef struct NativeWindow NativeWindow;
 

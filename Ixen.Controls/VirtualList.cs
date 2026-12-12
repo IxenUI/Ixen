@@ -22,6 +22,7 @@ namespace Ixen.Controls
         private const float MARKER_THICKNESS = 2;
         private const int SCROLL_TICK = 16;
         private const float SCROLL_SPEED = 12;
+        private const float GHOST_GAP = 12;
 
         public event EventHandler<ReorderEventArgs> Reordered;
         public event EventHandler<ListDropEventArgs> ItemDropped;
@@ -1400,8 +1401,8 @@ namespace Ixen.Controls
             }
 
             args.Ghost = ghost;
-            args.GhostOffsetX = args.X - args.TotalX - row.ContentX;
-            args.GhostOffsetY = args.Y - args.TotalY - row.ContentY;
+            args.GhostOffsetX = -GHOST_GAP;
+            args.GhostOffsetY = -GHOST_GAP;
         }
 
         private bool IsOwn(object data) => _group != null && data != null && ReferenceEquals(data, _payload);

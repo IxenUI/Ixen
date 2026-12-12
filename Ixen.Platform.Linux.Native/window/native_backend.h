@@ -3,7 +3,7 @@
 
 #include "native_window.h"
 
-#define CURSOR_COUNT 14
+#define CURSOR_COUNT 16
 
 typedef struct NativeBackend
 {

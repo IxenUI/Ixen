@@ -414,6 +414,27 @@ namespace Ixen.Controls.UT
         }
 
         [TestMethod]
+        public void TheApplicationsGhostFollowsBesideThePointer()
+        {
+            _store.DragGhost = indices => new VisualElement { Text = "1 song" };
+
+            Press(_store, 3);
+            MoveTo(_store, Row(_store, 3) + 6);
+
+            VisualElement holder = _surface.DragGhost;
+
+            Assert.AreEqual(X(_store) + 12, holder.Styles.Left.Value, "not where the pointer took the wide row");
+            Assert.AreEqual(Row(_store, 3) + 6 + 12, holder.Styles.Top.Value);
+
+            MoveTo(_store, Row(_store, 5));
+
+            Assert.AreEqual(X(_store) + 12, holder.Styles.Left.Value);
+            Assert.AreEqual(Row(_store, 5) + 12, holder.Styles.Top.Value);
+
+            Release(_store, Row(_store, 5));
+        }
+
+        [TestMethod]
         public void AReorderableListWithAnOfferReordersWithinItself()
         {
             var moves = 0;

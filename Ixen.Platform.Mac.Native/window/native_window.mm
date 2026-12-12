@@ -48,6 +48,8 @@
 #define IXEN_CURSOR_HELP 11
 #define IXEN_CURSOR_PROGRESS 12
 #define IXEN_CURSOR_HIDDEN 13
+#define IXEN_CURSOR_DROP 14
+#define IXEN_CURSOR_NO_DROP 15
 
 #define IXEN_AXA_INVOKE 1
 #define IXEN_AXA_FOCUS 2
@@ -1528,6 +1530,7 @@ namespace IxenMacNative
         case IXEN_CURSOR_RESIZE_V: cursor = [NSCursor resizeUpDownCursor]; break;
         case IXEN_CURSOR_MOVE: cursor = [NSCursor openHandCursor]; break;
         case IXEN_CURSOR_NOT_ALLOWED: cursor = [NSCursor operationNotAllowedCursor]; break;
+        case IXEN_CURSOR_NO_DROP: cursor = [NSCursor operationNotAllowedCursor]; break;
         default: cursor = [NSCursor arrowCursor]; break;
         }
 

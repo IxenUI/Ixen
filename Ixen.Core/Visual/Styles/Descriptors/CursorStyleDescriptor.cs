@@ -17,7 +17,9 @@ namespace Ixen.Core.Visual.Styles.Descriptors
         Help,
         Progress,
         Hidden,
-        Image
+        Image,
+        Drop,
+        NoDrop
     }
 
     public class CursorStyleDescriptor : StyleDescriptor

@@ -52,6 +52,10 @@
 #define IXEN_CURSOR_HELP 11
 #define IXEN_CURSOR_PROGRESS 12
 #define IXEN_CURSOR_HIDDEN 13
+#define IXEN_CURSOR_DROP 14
+#define IXEN_CURSOR_NO_DROP 15
+#define OLE_CURSOR_NO_DROP 1
+#define OLE_CURSOR_MOVE 2
 
 #define IXEN_GL_NONE 0
 #define IXEN_GL_CURRENT 1
@@ -1605,9 +1609,25 @@ void NativeWindow::SetCursorKind(int kind)
     case IXEN_CURSOR_HELP: name = IDC_HELP; break;
     case IXEN_CURSOR_PROGRESS: name = IDC_APPSTARTING; break;
     case IXEN_CURSOR_HIDDEN: name = nullptr; break;
+    case IXEN_CURSOR_DROP: ApplyCursor(DragCursor(OLE_CURSOR_MOVE, IDC_ARROW)); return;
+    case IXEN_CURSOR_NO_DROP: ApplyCursor(DragCursor(OLE_CURSOR_NO_DROP, IDC_NO)); return;
     }
 
     ApplyCursor(name == nullptr ? nullptr : LoadCursor(nullptr, name));
+}
+
+HCURSOR NativeWindow::DragCursor(int resource, LPCWSTR fallback)
+{
+    HMODULE ole = GetModuleHandleW(L"ole32.dll");
+
+    if (ole == nullptr)
+    {
+        ole = LoadLibraryExW(L"ole32.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+    }
+
+    HCURSOR cursor = ole != nullptr ? LoadCursorW(ole, MAKEINTRESOURCEW(resource)) : nullptr;
+
+    return cursor != nullptr ? cursor : LoadCursor(nullptr, fallback);
 }
 
 void NativeWindow::SetCursorHandle(void* cursor)

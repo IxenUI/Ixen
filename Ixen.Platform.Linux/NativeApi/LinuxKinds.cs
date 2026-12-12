@@ -72,6 +72,8 @@ namespace Ixen.Platform.Linux.NativeApi
                 case CursorKind.Help: return 11;
                 case CursorKind.Progress: return 12;
                 case CursorKind.Hidden: return 13;
+                case CursorKind.Drop: return 14;
+                case CursorKind.NoDrop: return 15;
                 default: return 0;
             }
         }
