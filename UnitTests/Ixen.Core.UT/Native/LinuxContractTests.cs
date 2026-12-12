@@ -66,6 +66,19 @@ namespace Ixen.Core.UT.Native
             { "IXEN_DRAG_OVER", "Over" },
             { "IXEN_DRAG_LEAVE", "Leave" },
 
+            { "IXEN_WINDOW_MINIMIZE", "Minimize" },
+            { "IXEN_WINDOW_MAXIMIZE", "Maximize" },
+            { "IXEN_WINDOW_RESTORE", "Restore" },
+            { "IXEN_WINDOW_HIDE", "Hide" },
+            { "IXEN_WINDOW_SHOW", "Show" },
+            { "IXEN_WINDOW_TOPMOST", "Topmost" },
+            { "IXEN_WINDOW_NOT_TOPMOST", "NotTopmost" },
+
+            { "IXEN_STATE_MAXIMIZED", "Maximized" },
+            { "IXEN_STATE_MINIMIZED", "Minimized" },
+            { "IXEN_STATE_HIDDEN", "Hidden" },
+            { "IXEN_STATE_TOPMOST", "Topmost" },
+
             { "IXEN_AXA_INVOKE", "Invoke" },
             { "IXEN_AXA_FOCUS", "Focus" },
             { "IXEN_AXA_SET_VALUE", "SetValue" },
@@ -177,6 +190,16 @@ namespace Ixen.Core.UT.Native
                 return "LinuxDragKind." + name;
             }
 
+            if (define.StartsWith("IXEN_WINDOW_"))
+            {
+                return "LinuxWindowCommand." + name;
+            }
+
+            if (define.StartsWith("IXEN_STATE_"))
+            {
+                return "LinuxWindowState." + name;
+            }
+
             return name;
         }
 
@@ -194,6 +217,8 @@ namespace Ixen.Core.UT.Native
             ReadEnum(kinds, "LinuxAccessibilityNotice", found);
             ReadEnum(kinds, "LinuxPickKind", found);
             ReadEnum(kinds, "LinuxDragKind", found);
+            ReadEnum(kinds, "LinuxWindowCommand", found);
+            ReadEnum(kinds, "LinuxWindowState", found);
 
             foreach (Match match in Regex.Matches(keys, @"const int (MOD_[A-Z]+)\s*=\s*(\d+)"))
             {

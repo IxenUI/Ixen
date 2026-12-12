@@ -40,6 +40,8 @@ typedef struct NativeBackend
     void (*setAcceptsFiles)(NativeWindow*, int);
     void (*registerDropCallBack)(NativeWindow*, void (*)(int, int, const char*));
     void (*registerDragCallBack)(NativeWindow*, int (*)(int, int, int, const char*));
+    void (*setState)(NativeWindow*, int);
+    int (*getState)(NativeWindow*);
 } NativeBackend;
 
 struct NativeWindow

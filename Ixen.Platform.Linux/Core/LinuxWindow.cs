@@ -35,6 +35,7 @@ namespace Ixen.Platform.Linux
         private readonly LinuxApi.OnDragCallBack _onDrag;
         private static readonly char[] _dropSeparator = { '\n' };
         private bool _acceptsFiles;
+        private LinuxWindowControl _control;
 
         private readonly IxenSurface _ixenSurface;
         private readonly IxenHost _host;
@@ -72,7 +73,8 @@ namespace Ixen.Platform.Linux
             }
 
             _ixenSurface.TitleChanged += OnTitleChanged;
-            _ixenSurface.Window = new LinuxWindowControl(() => _windowPtr, () => _ixenSurface.Post(CloseNow));
+            _control = new LinuxWindowControl(() => _windowPtr, () => _ixenSurface.Post(CloseNow));
+            _ixenSurface.Window = _control;
 
             if (_ixenSurface.Files == null)
             {
@@ -125,6 +127,8 @@ namespace Ixen.Platform.Linux
 
             _accessibility.Register();
 
+            _ixenSurface.Post(ApplyStartState);
+
             return LinuxApi.ShowWindow(_windowPtr);
         }
 
@@ -154,6 +158,7 @@ namespace Ixen.Platform.Linux
 
             _accessibility.Sync();
             SyncAcceptsFiles();
+            _control.Sync();
 
             _paints++;
 
@@ -164,6 +169,19 @@ namespace Ixen.Platform.Linux
             else if (_capturePath != null)
             {
                 RequestRepaint();
+            }
+        }
+
+        private void ApplyStartState()
+        {
+            if (_ixenSurface.InitOptions.Maximized)
+            {
+                _control.Maximize();
+            }
+
+            if (_ixenSurface.InitOptions.Topmost)
+            {
+                _control.Topmost = true;
             }
         }
 

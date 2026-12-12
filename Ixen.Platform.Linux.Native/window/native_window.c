@@ -379,6 +379,19 @@ void NW_SetAcceptsFiles(NativeWindow* window, int accepts)
     }
 }
 
+void NW_SetWindowState(NativeWindow* window, int command)
+{
+    if (window != NULL)
+    {
+        window->backend->setState(window, command);
+    }
+}
+
+int NW_GetWindowState(NativeWindow* window)
+{
+    return window == NULL ? 0 : window->backend->getState(window);
+}
+
 void NW_RegisterDropCallBack(NativeWindow* window, void callBack(int, int, const char*))
 {
     if (window != NULL)

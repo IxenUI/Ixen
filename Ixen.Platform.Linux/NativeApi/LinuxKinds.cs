@@ -1,4 +1,5 @@
 using Ixen.Core.Visual.Styles.Descriptors;
+using System;
 
 namespace Ixen.Platform.Linux.NativeApi
 {
@@ -65,6 +66,27 @@ namespace Ixen.Platform.Linux.NativeApi
     {
         Over = 0,
         Leave = 1
+    }
+
+    internal enum LinuxWindowCommand
+    {
+        Minimize = 0,
+        Maximize = 1,
+        Restore = 2,
+        Hide = 3,
+        Show = 4,
+        Topmost = 5,
+        NotTopmost = 6
+    }
+
+    [Flags]
+    internal enum LinuxWindowState
+    {
+        None = 0,
+        Maximized = 1,
+        Minimized = 2,
+        Hidden = 4,
+        Topmost = 8
     }
 
     internal static class LinuxCursors

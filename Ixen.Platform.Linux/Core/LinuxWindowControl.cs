@@ -1,5 +1,6 @@
 using Ixen.Core;
 using Ixen.Core.Components;
+using Ixen.Platform.Linux.NativeApi;
 using System;
 using System.Collections.Generic;
 
@@ -10,28 +11,29 @@ namespace Ixen.Platform.Linux
         private readonly Func<IntPtr> _handle;
         private readonly Action _close;
 
+        private LinuxWindowState _state;
+
         internal LinuxWindowControl(Func<IntPtr> handle, Action close)
         {
             _handle = handle;
             _close = close;
         }
 
-        public event EventHandler Changed
-        {
-            add { }
-            remove { }
-        }
+        public event EventHandler Changed;
 
         public IntPtr NativeHandle => _handle();
 
-        public bool IsMaximized => false;
+        public bool IsMaximized => (_state & LinuxWindowState.Maximized) != 0;
 
         public bool ExtendsIntoTitleBar => false;
 
         public bool Topmost
         {
-            get => false;
-            set { }
+            get => (_state & LinuxWindowState.Topmost) != 0;
+            set
+            {
+                Send(value ? LinuxWindowCommand.Topmost : LinuxWindowCommand.NotTopmost);
+            }
         }
 
         public WindowPlacement Placement => null;
@@ -46,28 +48,53 @@ namespace Ixen.Platform.Linux
 
         public bool Notify(string title, string message) => false;
 
-        public bool IsVisible => true;
+        public bool IsVisible => (_state & LinuxWindowState.Hidden) == 0;
 
-        public void Hide()
-        {
-        }
+        public void Hide() => Send(LinuxWindowCommand.Hide);
 
-        public void Show()
-        {
-        }
+        public void Show() => Send(LinuxWindowCommand.Show);
 
-        public void Minimize()
-        {
-        }
+        public void Minimize() => Send(LinuxWindowCommand.Minimize);
 
-        public void Maximize()
-        {
-        }
+        public void Maximize() => Send(LinuxWindowCommand.Maximize);
 
-        public void Restore()
-        {
-        }
+        public void Restore() => Send(LinuxWindowCommand.Restore);
 
         public void Close() => _close();
+
+        internal void Sync()
+        {
+            IntPtr window = _handle();
+
+            if (window == IntPtr.Zero)
+            {
+                return;
+            }
+
+            var state = (LinuxWindowState)LinuxApi.GetWindowState(window) & ~LinuxWindowState.Minimized;
+
+            if (state == _state)
+            {
+                return;
+            }
+
+            _state = state;
+
+            Changed?.Invoke(this, EventArgs.Empty);
+        }
+
+        private void Send(LinuxWindowCommand command)
+        {
+            IntPtr window = _handle();
+
+            if (window == IntPtr.Zero)
+            {
+                return;
+            }
+
+            LinuxApi.SetWindowState(window, (int)command);
+
+            Sync();
+        }
     }
 }

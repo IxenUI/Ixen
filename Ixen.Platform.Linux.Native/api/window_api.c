@@ -82,6 +82,16 @@ void WA_SetWindowAcceptsFiles(NativeWindow* window, int accepts)
     NW_SetAcceptsFiles(window, accepts);
 }
 
+void WA_SetWindowState(NativeWindow* window, int command)
+{
+    NW_SetWindowState(window, command);
+}
+
+int WA_GetWindowState(NativeWindow* window)
+{
+    return NW_GetWindowState(window);
+}
+
 void WA_RegisterDropCallBack(NativeWindow* window, void callBack(int, int, const char*))
 {
     NW_RegisterDropCallBack(window, callBack);

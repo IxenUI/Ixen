@@ -107,6 +107,7 @@ struct WLWindow
     int closed;
     int dirty;
     int activated;
+    int maximized;
     int wake;
 
     int pointerX;
@@ -1060,6 +1061,7 @@ static void OnToplevelConfigure(void* data, struct xdg_toplevel* toplevel, int32
 
     window->activated = 0;
 
+    int maximized = 0;
     uint32_t* state;
 
     wl_array_for_each(state, states)
@@ -1068,6 +1070,17 @@ static void OnToplevelConfigure(void* data, struct xdg_toplevel* toplevel, int32
         {
             window->activated = 1;
         }
+
+        if (*state == XDG_TOPLEVEL_STATE_MAXIMIZED)
+        {
+            maximized = 1;
+        }
+    }
+
+    if (maximized != window->maximized)
+    {
+        window->maximized = maximized;
+        window->dirty = 1;
     }
 
     if (width > 0 && height > 0 && (width != window->width || height != window->height))
@@ -2125,6 +2138,42 @@ static void WL_RegisterDragCallBack(NativeWindow* handle, int (*callBack)(int, i
     (void)callBack;
 }
 
+static void WL_SetState(NativeWindow* handle, int command)
+{
+    WLWindow* window = (WLWindow*)handle;
+
+    if (window == NULL || window->toplevel == NULL)
+    {
+        return;
+    }
+
+    if (command == IXEN_WINDOW_MINIMIZE)
+    {
+        xdg_toplevel_set_minimized(window->toplevel);
+    }
+    else if (command == IXEN_WINDOW_MAXIMIZE)
+    {
+        xdg_toplevel_set_maximized(window->toplevel);
+    }
+    else if (command == IXEN_WINDOW_RESTORE)
+    {
+        xdg_toplevel_unset_maximized(window->toplevel);
+    }
+    else
+    {
+        return;
+    }
+
+    wl_display_flush(window->display);
+}
+
+static int WL_GetState(NativeWindow* handle)
+{
+    WLWindow* window = (WLWindow*)handle;
+
+    return window != NULL && window->maximized ? IXEN_STATE_MAXIMIZED : 0;
+}
+
 static void WL_AccessibilityNotifyText(NativeWindow* handle, int identifier, int inserted, int offset,
     int length, const char* text)
 {
@@ -2168,5 +2217,7 @@ const NativeBackend WL_Backend =
     WL_ParentHandle,
     WL_SetAcceptsFiles,
     WL_RegisterDropCallBack,
-    WL_RegisterDragCallBack
+    WL_RegisterDragCallBack,
+    WL_SetState,
+    WL_GetState
 };

@@ -84,6 +84,12 @@ namespace Ixen.Platform.Linux.NativeApi
         [DllImport(LIB_NAME, EntryPoint = "WA_SetWindowAcceptsFiles", CallingConvention = CallingConvention.Cdecl)]
         public static extern void SetWindowAcceptsFiles(IntPtr windowPtr, int accepts);
 
+        [DllImport(LIB_NAME, EntryPoint = "WA_SetWindowState", CallingConvention = CallingConvention.Cdecl)]
+        public static extern void SetWindowState(IntPtr windowPtr, int command);
+
+        [DllImport(LIB_NAME, EntryPoint = "WA_GetWindowState", CallingConvention = CallingConvention.Cdecl)]
+        public static extern int GetWindowState(IntPtr windowPtr);
+
         [DllImport(LIB_NAME, EntryPoint = "WA_RegisterDropCallBack", CallingConvention = CallingConvention.Cdecl)]
         public static extern void RegisterDropCallBack(IntPtr windowPtr, [MarshalAs(UnmanagedType.FunctionPtr)] OnDropCallBack callback);
 

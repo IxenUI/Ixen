@@ -45,6 +45,19 @@
 #define IXEN_DRAG_OVER 0
 #define IXEN_DRAG_LEAVE 1
 
+#define IXEN_WINDOW_MINIMIZE 0
+#define IXEN_WINDOW_MAXIMIZE 1
+#define IXEN_WINDOW_RESTORE 2
+#define IXEN_WINDOW_HIDE 3
+#define IXEN_WINDOW_SHOW 4
+#define IXEN_WINDOW_TOPMOST 5
+#define IXEN_WINDOW_NOT_TOPMOST 6
+
+#define IXEN_STATE_MAXIMIZED 1
+#define IXEN_STATE_MINIMIZED 2
+#define IXEN_STATE_HIDDEN 4
+#define IXEN_STATE_TOPMOST 8
+
 typedef struct NativeWindow NativeWindow;
 
 NativeWindow* NW_Create(const char* title, int width, int height);
@@ -63,6 +76,8 @@ void NW_SetIcon(NativeWindow* window, const int* cardinals, int count);
 int NW_PickFiles(NativeWindow* window, int kind, const char* title, const char* filters,
     const char* startFolder, const char* suggestedName, char** result);
 void NW_SetAcceptsFiles(NativeWindow* window, int accepts);
+void NW_SetWindowState(NativeWindow* window, int command);
+int NW_GetWindowState(NativeWindow* window);
 void NW_RegisterDropCallBack(NativeWindow* window, void callBack(int, int, const char*));
 void NW_RegisterDragCallBack(NativeWindow* window, int callBack(int, int, int, const char*));
 void NW_AccessibilityUpdateRange(NativeWindow* window, int identifier, int hasRange, double minimum,

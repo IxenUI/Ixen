@@ -74,6 +74,14 @@ struct X11Window
     Atom xdndActionCopy;
     Atom uriList;
     Atom dropIncoming;
+    Atom wmState;
+    Atom wmMaximizedVert;
+    Atom wmMaximizedHorz;
+    Atom wmHidden;
+    Atom wmAbove;
+    Atom activeWindow;
+    int hiddenByApplication;
+    Atom icccmState;
 
     int acceptsFiles;
     Window dragSource;
@@ -304,7 +312,7 @@ NativeWindow* X11_Create(const char* title, int width, int height)
     attributes.background_pixmap = None;
     attributes.event_mask = ExposureMask | StructureNotifyMask | KeyPressMask | KeyReleaseMask
         | ButtonPressMask | ButtonReleaseMask | PointerMotionMask | EnterWindowMask
-        | LeaveWindowMask | FocusChangeMask;
+        | LeaveWindowMask | FocusChangeMask | PropertyChangeMask;
 
     window->window = XCreateWindow(display, window->root, 0, 0, width, height, 0, 24, InputOutput,
         visual.visual, CWColormap | CWBorderPixel | CWBackPixmap | CWEventMask, &attributes);
@@ -334,6 +342,13 @@ NativeWindow* X11_Create(const char* title, int width, int height)
     window->xdndActionCopy = XInternAtom(display, "XdndActionCopy", False);
     window->uriList = XInternAtom(display, "text/uri-list", False);
     window->dropIncoming = XInternAtom(display, "IXEN_DROP", False);
+    window->wmState = XInternAtom(display, "_NET_WM_STATE", False);
+    window->wmMaximizedVert = XInternAtom(display, "_NET_WM_STATE_MAXIMIZED_VERT", False);
+    window->wmMaximizedHorz = XInternAtom(display, "_NET_WM_STATE_MAXIMIZED_HORZ", False);
+    window->wmHidden = XInternAtom(display, "_NET_WM_STATE_HIDDEN", False);
+    window->wmAbove = XInternAtom(display, "_NET_WM_STATE_ABOVE", False);
+    window->activeWindow = XInternAtom(display, "_NET_ACTIVE_WINDOW", False);
+    window->icccmState = XInternAtom(display, "WM_STATE", False);
 
     XSetWMProtocols(display, window->window, &window->wmDelete, 1);
     XSelectInput(display, window->root, PropertyChangeMask);
@@ -1222,6 +1237,7 @@ static void Dispatch(X11Window* window, XEvent* event)
 
         case UnmapNotify:
             window->mapped = 0;
+            window->dirty = 1;
             break;
 
         case ClientMessage:
@@ -1246,6 +1262,11 @@ static void Dispatch(X11Window* window, XEvent* event)
                 && event->xproperty.atom == window->resources)
             {
                 window->dpi = ReadDpi(window);
+                window->dirty = 1;
+            }
+            else if (event->xproperty.window == window->window
+                && (event->xproperty.atom == window->wmState || event->xproperty.atom == window->icccmState))
+            {
                 window->dirty = 1;
             }
             break;
@@ -1722,6 +1743,165 @@ static void X11_RegisterDragCallBack(NativeWindow* handle, int (*callBack)(int, 
     }
 }
 
+static void SendWmState(X11Window* window, long action, Atom first, Atom second)
+{
+    XEvent message;
+
+    memset(&message, 0, sizeof(message));
+    message.xclient.type = ClientMessage;
+    message.xclient.window = window->window;
+    message.xclient.message_type = window->wmState;
+    message.xclient.format = 32;
+    message.xclient.data.l[0] = action;
+    message.xclient.data.l[1] = (long)first;
+    message.xclient.data.l[2] = (long)second;
+    message.xclient.data.l[3] = 1;
+
+    XSendEvent(window->display, window->root, False,
+        SubstructureRedirectMask | SubstructureNotifyMask, &message);
+}
+
+static void Activate(X11Window* window)
+{
+    XEvent message;
+
+    memset(&message, 0, sizeof(message));
+    message.xclient.type = ClientMessage;
+    message.xclient.window = window->window;
+    message.xclient.message_type = window->activeWindow;
+    message.xclient.format = 32;
+    message.xclient.data.l[0] = 1;
+    message.xclient.data.l[1] = CurrentTime;
+
+    XSendEvent(window->display, window->root, False,
+        SubstructureRedirectMask | SubstructureNotifyMask, &message);
+}
+
+static void X11_SetState(NativeWindow* handle, int command)
+{
+    X11Window* window = (X11Window*)handle;
+
+    if (window == NULL || window->window == 0)
+    {
+        return;
+    }
+
+    switch (command)
+    {
+        case IXEN_WINDOW_MINIMIZE:
+            XIconifyWindow(window->display, window->window, window->screen);
+            break;
+
+        case IXEN_WINDOW_MAXIMIZE:
+            SendWmState(window, 1, window->wmMaximizedVert, window->wmMaximizedHorz);
+            break;
+
+        case IXEN_WINDOW_RESTORE:
+            if (!window->mapped)
+            {
+                XMapWindow(window->display, window->window);
+                Activate(window);
+            }
+            else
+            {
+                SendWmState(window, 0, window->wmMaximizedVert, window->wmMaximizedHorz);
+            }
+            break;
+
+        case IXEN_WINDOW_HIDE:
+            window->hiddenByApplication = 1;
+            XWithdrawWindow(window->display, window->window, window->screen);
+            break;
+
+        case IXEN_WINDOW_SHOW:
+            window->hiddenByApplication = 0;
+            XMapRaised(window->display, window->window);
+            Activate(window);
+            break;
+
+        case IXEN_WINDOW_TOPMOST:
+            SendWmState(window, 1, window->wmAbove, 0);
+            break;
+
+        case IXEN_WINDOW_NOT_TOPMOST:
+            SendWmState(window, 0, window->wmAbove, 0);
+            break;
+
+        default:
+            return;
+    }
+
+    XFlush(window->display);
+}
+
+static int X11_GetState(NativeWindow* handle)
+{
+    X11Window* window = (X11Window*)handle;
+
+    if (window == NULL || window->window == 0)
+    {
+        return 0;
+    }
+
+    int state = window->hiddenByApplication ? IXEN_STATE_HIDDEN : 0;
+    Atom type = None;
+    int format = 0;
+    unsigned long count = 0;
+    unsigned long remaining = 0;
+    unsigned char* data = NULL;
+
+    if (XGetWindowProperty(window->display, window->window, window->icccmState, 0, 2, False,
+            window->icccmState, &type, &format, &count, &remaining, &data) == Success && data != NULL)
+    {
+        if (count > 0 && format == 32 && ((long*)data)[0] == IconicState && !window->hiddenByApplication)
+        {
+            state |= IXEN_STATE_MINIMIZED;
+        }
+
+        XFree(data);
+        data = NULL;
+    }
+
+    if (XGetWindowProperty(window->display, window->window, window->wmState, 0, 64, False, XA_ATOM,
+            &type, &format, &count, &remaining, &data) != Success || data == NULL)
+    {
+        return state;
+    }
+
+    Atom* atoms = (Atom*)data;
+    int vertical = 0;
+    int horizontal = 0;
+
+    for (unsigned long index = 0; index < count; index++)
+    {
+        if (atoms[index] == window->wmMaximizedVert)
+        {
+            vertical = 1;
+        }
+        else if (atoms[index] == window->wmMaximizedHorz)
+        {
+            horizontal = 1;
+        }
+        else if (atoms[index] == window->wmHidden)
+        {
+            state |= IXEN_STATE_MINIMIZED;
+        }
+        else if (atoms[index] == window->wmAbove)
+        {
+            state |= IXEN_STATE_TOPMOST;
+        }
+    }
+
+    XFree(data);
+
+    if (vertical && horizontal)
+    {
+        state |= IXEN_STATE_MAXIMIZED;
+    }
+
+    return state;
+}
+
 static void X11_ParentHandle(NativeWindow* handle, char* buffer, int size)
 {
     X11Window* window = (X11Window*)handle;
@@ -1778,5 +1958,7 @@ const NativeBackend X11_Backend =
     X11_ParentHandle,
     X11_SetAcceptsFiles,
     X11_RegisterDropCallBack,
-    X11_RegisterDragCallBack
+    X11_RegisterDragCallBack,
+    X11_SetState,
+    X11_GetState
 };
