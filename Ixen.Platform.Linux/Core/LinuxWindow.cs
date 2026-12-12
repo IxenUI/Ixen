@@ -68,6 +68,11 @@ namespace Ixen.Platform.Linux
             _ixenSurface.TitleChanged += OnTitleChanged;
             _ixenSurface.Window = new LinuxWindowControl(() => _windowPtr, () => _ixenSurface.Post(CloseNow));
 
+            if (_ixenSurface.Files == null)
+            {
+                _ixenSurface.Files = new LinuxFilePicker(() => _windowPtr);
+            }
+
             Backend = Marshal.PtrToStringUTF8(LinuxApi.GetWindowBackend(_windowPtr));
 
             SetIcon(_ixenSurface.InitOptions.Icon);

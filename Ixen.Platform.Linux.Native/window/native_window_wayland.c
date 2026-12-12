@@ -2099,6 +2099,14 @@ static void WL_SetIcon(NativeWindow* handle, const int* cardinals, int count)
     (void)count;
 }
 
+static void WL_ParentHandle(NativeWindow* handle, char* buffer, int size)
+{
+    (void)handle;
+    (void)size;
+
+    buffer[0] = '\0';
+}
+
 static void WL_AccessibilityNotifyText(NativeWindow* handle, int identifier, int inserted, int offset,
     int length, const char* text)
 {
@@ -2138,5 +2146,6 @@ const NativeBackend WL_Backend =
     WL_AccessibilityNotifyText,
     WL_SetIcon,
     WL_AccessibilityUpdateRange,
-    WL_AccessibilityUpdateTable
+    WL_AccessibilityUpdateTable,
+    WL_ParentHandle
 };

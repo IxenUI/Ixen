@@ -53,6 +53,14 @@ namespace Ixen.Platform.Linux.NativeApi
         Selected = 8
     }
 
+    internal enum LinuxPickKind
+    {
+        File = 0,
+        Files = 1,
+        Folder = 2,
+        Save = 3
+    }
+
     internal static class LinuxCursors
     {
         internal static int ToNative(CursorKind kind)

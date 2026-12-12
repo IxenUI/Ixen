@@ -36,6 +36,7 @@ typedef struct NativeBackend
     void (*setIcon)(NativeWindow*, const int*, int);
     void (*accessibilityUpdateRange)(NativeWindow*, int, int, double, double, double, double);
     void (*accessibilityUpdateTable)(NativeWindow*, int, int, int, int, int);
+    void (*parentHandle)(NativeWindow*, char*, int);
 } NativeBackend;
 
 struct NativeWindow

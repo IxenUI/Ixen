@@ -1361,6 +1361,19 @@ static void X11_SetIcon(NativeWindow* handle, const int* cardinals, int count)
     free(data);
 }
 
+static void X11_ParentHandle(NativeWindow* handle, char* buffer, int size)
+{
+    X11Window* window = (X11Window*)handle;
+
+    if (window == NULL || window->window == 0)
+    {
+        buffer[0] = '\0';
+        return;
+    }
+
+    snprintf(buffer, (size_t)size, "x11:%lx", (unsigned long)window->window);
+}
+
 static void X11_AccessibilityNotifyText(NativeWindow* handle, int identifier, int inserted, int offset,
     int length, const char* text)
 {
@@ -1400,5 +1413,6 @@ const NativeBackend X11_Backend =
     X11_AccessibilityNotifyText,
     X11_SetIcon,
     X11_AccessibilityUpdateRange,
-    X11_AccessibilityUpdateTable
+    X11_AccessibilityUpdateTable,
+    X11_ParentHandle
 };

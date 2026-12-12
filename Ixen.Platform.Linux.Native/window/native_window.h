@@ -37,6 +37,11 @@
 #define IXEN_CURSOR_DROP 14
 #define IXEN_CURSOR_NO_DROP 15
 
+#define IXEN_PICK_FILE 0
+#define IXEN_PICK_FILES 1
+#define IXEN_PICK_FOLDER 2
+#define IXEN_PICK_SAVE 3
+
 typedef struct NativeWindow NativeWindow;
 
 NativeWindow* NW_Create(const char* title, int width, int height);
@@ -52,6 +57,8 @@ int NW_IsPresentable(NativeWindow* window);
 void NW_SetCursor(NativeWindow* window, int kind);
 void NW_SetCursorImage(NativeWindow* window, const void* pixels, int width, int height, int hotspotX, int hotspotY);
 void NW_SetIcon(NativeWindow* window, const int* cardinals, int count);
+int NW_PickFiles(NativeWindow* window, int kind, const char* title, const char* filters,
+    const char* startFolder, const char* suggestedName, char** result);
 void NW_AccessibilityUpdateRange(NativeWindow* window, int identifier, int hasRange, double minimum,
     double maximum, double value, double step);
 void NW_AccessibilityUpdateTable(NativeWindow* window, int identifier, int rowCount, int columnCount,

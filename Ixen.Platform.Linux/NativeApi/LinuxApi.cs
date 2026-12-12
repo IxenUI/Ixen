@@ -56,6 +56,14 @@ namespace Ixen.Platform.Linux.NativeApi
         [DllImport(LIB_NAME, EntryPoint = "WA_SetWindowIcon", CallingConvention = CallingConvention.Cdecl)]
         public static extern void SetWindowIcon(IntPtr windowPtr, int[] cardinals, int count);
 
+        [DllImport(LIB_NAME, EntryPoint = "WA_PickFiles", CallingConvention = CallingConvention.Cdecl)]
+        public static extern int PickFiles(IntPtr windowPtr, int kind, [MarshalAs(UnmanagedType.LPUTF8Str)] string title,
+            [MarshalAs(UnmanagedType.LPUTF8Str)] string filters, [MarshalAs(UnmanagedType.LPUTF8Str)] string startFolder,
+            [MarshalAs(UnmanagedType.LPUTF8Str)] string suggestedName, out IntPtr result);
+
+        [DllImport(LIB_NAME, EntryPoint = "WA_FreePicked", CallingConvention = CallingConvention.Cdecl)]
+        public static extern void FreePicked(IntPtr result);
+
         [DllImport(LIB_NAME, EntryPoint = "WA_RegisterPaintCallBack", CallingConvention = CallingConvention.Cdecl)]
         public static extern void RegisterPaintCallBack(IntPtr windowPtr, [MarshalAs(UnmanagedType.FunctionPtr)] OnPaintCallBack callback);
 

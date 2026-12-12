@@ -58,6 +58,11 @@ namespace Ixen.Core.UT.Native
             { "IXEN_CURSOR_DROP", "Cursor.Drop" },
             { "IXEN_CURSOR_NO_DROP", "Cursor.NoDrop" },
 
+            { "IXEN_PICK_FILE", "File" },
+            { "IXEN_PICK_FILES", "Files" },
+            { "IXEN_PICK_FOLDER", "Folder" },
+            { "IXEN_PICK_SAVE", "Save" },
+
             { "IXEN_AXA_INVOKE", "Invoke" },
             { "IXEN_AXA_FOCUS", "Focus" },
             { "IXEN_AXA_SET_VALUE", "SetValue" },
@@ -159,6 +164,11 @@ namespace Ixen.Core.UT.Native
                 return "LinuxAccessibilityNotice." + name;
             }
 
+            if (define.StartsWith("IXEN_PICK_"))
+            {
+                return "LinuxPickKind." + name;
+            }
+
             return name;
         }
 
@@ -174,6 +184,7 @@ namespace Ixen.Core.UT.Native
             ReadEnum(kinds, "LinuxKeyKind", found);
             ReadEnum(kinds, "LinuxAccessibilityAction", found);
             ReadEnum(kinds, "LinuxAccessibilityNotice", found);
+            ReadEnum(kinds, "LinuxPickKind", found);
 
             foreach (Match match in Regex.Matches(keys, @"const int (MOD_[A-Z]+)\s*=\s*(\d+)"))
             {

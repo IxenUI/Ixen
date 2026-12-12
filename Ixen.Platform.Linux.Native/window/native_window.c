@@ -1,6 +1,7 @@
 #include "native_window.h"
 #include "native_backend.h"
 #include "../preferences/portal.h"
+#include "../dialogs/file_chooser.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -355,6 +356,19 @@ void NW_AccessibilityUpdateTable(NativeWindow* window, int identifier, int rowCo
     {
         window->backend->accessibilityUpdateTable(window, identifier, rowCount, columnCount, rowIndex, columnIndex);
     }
+}
+
+int NW_PickFiles(NativeWindow* window, int kind, const char* title, const char* filters,
+    const char* startFolder, const char* suggestedName, char** result)
+{
+    char parent[64] = "";
+
+    if (window != NULL)
+    {
+        window->backend->parentHandle(window, parent, (int)sizeof(parent));
+    }
+
+    return FileChooser_Pick(parent, kind, title, filters, startFolder, suggestedName, result);
 }
 
 void NW_SetIcon(NativeWindow* window, const int* cardinals, int count)

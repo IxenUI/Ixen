@@ -1,5 +1,7 @@
 #include "window_api.h"
 
+#include <stdlib.h>
+
 NativeWindow* WA_CreateWindow(const char* title, int width, int height)
 {
     return NW_Create(title, width, height);
@@ -63,6 +65,16 @@ void WA_SetWindowCursorImage(NativeWindow* window, const void* pixels, int width
 void WA_SetWindowIcon(NativeWindow* window, const int* cardinals, int count)
 {
     NW_SetIcon(window, cardinals, count);
+}
+
+int WA_PickFiles(NativeWindow* window, int kind, const char* title, const char* filters, const char* startFolder, const char* suggestedName, char** result)
+{
+    return NW_PickFiles(window, kind, title, filters, startFolder, suggestedName, result);
+}
+
+void WA_FreePicked(char* result)
+{
+    free(result);
 }
 
 void WA_AccessibilityUpdateRange(NativeWindow* window, int identifier, int hasRange, double minimum,
