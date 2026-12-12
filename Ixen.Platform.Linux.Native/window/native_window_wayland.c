@@ -2107,6 +2107,24 @@ static void WL_ParentHandle(NativeWindow* handle, char* buffer, int size)
     buffer[0] = '\0';
 }
 
+static void WL_SetAcceptsFiles(NativeWindow* handle, int accepts)
+{
+    (void)handle;
+    (void)accepts;
+}
+
+static void WL_RegisterDropCallBack(NativeWindow* handle, void (*callBack)(int, int, const char*))
+{
+    (void)handle;
+    (void)callBack;
+}
+
+static void WL_RegisterDragCallBack(NativeWindow* handle, int (*callBack)(int, int, int, const char*))
+{
+    (void)handle;
+    (void)callBack;
+}
+
 static void WL_AccessibilityNotifyText(NativeWindow* handle, int identifier, int inserted, int offset,
     int length, const char* text)
 {
@@ -2147,5 +2165,8 @@ const NativeBackend WL_Backend =
     WL_SetIcon,
     WL_AccessibilityUpdateRange,
     WL_AccessibilityUpdateTable,
-    WL_ParentHandle
+    WL_ParentHandle,
+    WL_SetAcceptsFiles,
+    WL_RegisterDropCallBack,
+    WL_RegisterDragCallBack
 };

@@ -61,6 +61,12 @@ namespace Ixen.Platform.Linux.NativeApi
         Save = 3
     }
 
+    internal enum LinuxDragKind
+    {
+        Over = 0,
+        Leave = 1
+    }
+
     internal static class LinuxCursors
     {
         internal static int ToNative(CursorKind kind)

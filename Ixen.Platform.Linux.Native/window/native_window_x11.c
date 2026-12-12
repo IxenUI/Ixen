@@ -2,6 +2,7 @@
 #include "native_backend.h"
 
 #include "../accessibility/atspi.h"
+#include "../transfer/uri_list.h"
 
 #include <X11/Xlib.h>
 #include <X11/Xutil.h>
@@ -61,6 +62,30 @@ struct X11Window
     Atom incoming;
     Atom resources;
 
+    Atom xdndAware;
+    Atom xdndEnter;
+    Atom xdndPosition;
+    Atom xdndStatus;
+    Atom xdndLeave;
+    Atom xdndDrop;
+    Atom xdndFinished;
+    Atom xdndSelection;
+    Atom xdndTypeList;
+    Atom xdndActionCopy;
+    Atom uriList;
+    Atom dropIncoming;
+
+    int acceptsFiles;
+    Window dragSource;
+    int dragOffersFiles;
+    int dragX;
+    int dragY;
+    int dragFetching;
+    int dragDropping;
+    int dragAccepted;
+    Time dragTime;
+    char* dragPaths;
+
     int width;
     int height;
     int mapped;
@@ -83,6 +108,8 @@ struct X11Window
     void (*keyCallBack)(int, int, int, int);
     void (*textCallBack)(const char*);
     void (*wheelCallBack)(int, int, int, int, int);
+    void (*dropCallBack)(int, int, const char*);
+    int (*dragCallBack)(int, int, int, const char*);
 
     AtspiBridge* accessibility;
 };
@@ -295,6 +322,18 @@ NativeWindow* X11_Create(const char* title, int width, int height)
     window->incoming = XInternAtom(display, "IXEN_CLIPBOARD", False);
     window->resources = XInternAtom(display, "RESOURCE_MANAGER", False);
     window->wmDelete = XInternAtom(display, "WM_DELETE_WINDOW", False);
+    window->xdndAware = XInternAtom(display, "XdndAware", False);
+    window->xdndEnter = XInternAtom(display, "XdndEnter", False);
+    window->xdndPosition = XInternAtom(display, "XdndPosition", False);
+    window->xdndStatus = XInternAtom(display, "XdndStatus", False);
+    window->xdndLeave = XInternAtom(display, "XdndLeave", False);
+    window->xdndDrop = XInternAtom(display, "XdndDrop", False);
+    window->xdndFinished = XInternAtom(display, "XdndFinished", False);
+    window->xdndSelection = XInternAtom(display, "XdndSelection", False);
+    window->xdndTypeList = XInternAtom(display, "XdndTypeList", False);
+    window->xdndActionCopy = XInternAtom(display, "XdndActionCopy", False);
+    window->uriList = XInternAtom(display, "text/uri-list", False);
+    window->dropIncoming = XInternAtom(display, "IXEN_DROP", False);
 
     XSetWMProtocols(display, window->window, &window->wmDelete, 1);
     XSelectInput(display, window->root, PropertyChangeMask);
@@ -657,6 +696,16 @@ static void AnswerSelection(X11Window* window, XSelectionRequestEvent* request)
     XFlush(window->display);
 }
 
+static Bool IsClipboardNotify(Display* display, XEvent* event, XPointer argument)
+{
+    X11Window* window = (X11Window*)argument;
+
+    (void)display;
+
+    return event->type == SelectionNotify && event->xselection.requestor == window->window
+        && event->xselection.selection == window->clipboard;
+}
+
 static const char* X11_GetClipboardText(NativeWindow* handle)
 {
     X11Window* window = (X11Window*)handle;
@@ -685,7 +734,7 @@ static const char* X11_GetClipboardText(NativeWindow* handle)
     {
         XEvent event;
 
-        if (XCheckTypedWindowEvent(window->display, window->window, SelectionNotify, &event))
+        if (XCheckIfEvent(window->display, &event, IsClipboardNotify, (XPointer)window))
         {
             ReadSelection(window, &event.xselection);
 
@@ -888,6 +937,261 @@ static void Wheel(X11Window* window, XButtonEvent* button)
     window->wheelCallBack(button->x, button->y, deltaX, deltaY, Modifiers(button->state));
 }
 
+static void SendDnd(X11Window* window, Atom type, long first, long second, long third)
+{
+    XEvent message;
+
+    memset(&message, 0, sizeof(message));
+
+    message.xclient.type = ClientMessage;
+    message.xclient.display = window->display;
+    message.xclient.window = window->dragSource;
+    message.xclient.message_type = type;
+    message.xclient.format = 32;
+    message.xclient.data.l[0] = (long)window->window;
+    message.xclient.data.l[1] = first;
+    message.xclient.data.l[2] = second;
+    message.xclient.data.l[3] = 0;
+    message.xclient.data.l[4] = third;
+
+    XSendEvent(window->display, window->dragSource, False, NoEventMask, &message);
+    XFlush(window->display);
+}
+
+static void SendStatus(X11Window* window)
+{
+    SendDnd(window, window->xdndStatus, (window->dragAccepted ? 1 : 0) | 2, 0,
+        window->dragAccepted ? (long)window->xdndActionCopy : (long)None);
+}
+
+static void ForgetDrag(X11Window* window)
+{
+    window->dragSource = None;
+    window->dragOffersFiles = 0;
+    window->dragFetching = 0;
+    window->dragDropping = 0;
+    window->dragAccepted = 0;
+
+    free(window->dragPaths);
+    window->dragPaths = NULL;
+}
+
+static int OffersFiles(X11Window* window, XClientMessageEvent* enter)
+{
+    if ((enter->data.l[1] & 1) == 0)
+    {
+        for (int index = 2; index <= 4; index++)
+        {
+            if ((Atom)enter->data.l[index] == window->uriList)
+            {
+                return 1;
+            }
+        }
+
+        return 0;
+    }
+
+    Atom type = None;
+    int format = 0;
+    unsigned long count = 0;
+    unsigned long remaining = 0;
+    unsigned char* data = NULL;
+    int found = 0;
+
+    if (XGetWindowProperty(window->display, (Window)enter->data.l[0], window->xdndTypeList, 0, 1024,
+            False, XA_ATOM, &type, &format, &count, &remaining, &data) == Success && data != NULL)
+    {
+        Atom* types = (Atom*)data;
+
+        for (unsigned long index = 0; index < count; index++)
+        {
+            if (types[index] == window->uriList)
+            {
+                found = 1;
+            }
+        }
+    }
+
+    if (data != NULL)
+    {
+        XFree(data);
+    }
+
+    return found;
+}
+
+static void FetchDragData(X11Window* window)
+{
+    if (window->dragFetching)
+    {
+        return;
+    }
+
+    window->dragFetching = 1;
+
+    XConvertSelection(window->display, window->xdndSelection, window->uriList, window->dropIncoming,
+        window->window, window->dragTime);
+    XFlush(window->display);
+}
+
+static void OfferDrag(X11Window* window)
+{
+    window->dragAccepted = window->dragCallBack != NULL && window->dragPaths != NULL
+        && window->dragCallBack(IXEN_DRAG_OVER, window->dragX, window->dragY, window->dragPaths) != 0;
+
+    SendStatus(window);
+}
+
+static void FinishDrop(X11Window* window)
+{
+    int delivered = window->dragPaths != NULL && window->dropCallBack != NULL;
+
+    if (delivered)
+    {
+        window->dropCallBack(window->dragX, window->dragY, window->dragPaths);
+    }
+
+    int accepted = delivered && window->dragAccepted;
+
+    SendDnd(window, window->xdndFinished, accepted ? 1 : 0,
+        accepted ? (long)window->xdndActionCopy : (long)None, 0);
+    ForgetDrag(window);
+}
+
+static void DndMessage(X11Window* window, XClientMessageEvent* message)
+{
+    Atom type = message->message_type;
+    Window source = (Window)message->data.l[0];
+
+    if (type == window->xdndEnter)
+    {
+        ForgetDrag(window);
+
+        if (!window->acceptsFiles)
+        {
+            return;
+        }
+
+        window->dragSource = source;
+        window->dragOffersFiles = OffersFiles(window, message);
+        return;
+    }
+
+    if (window->dragSource == None || source != window->dragSource)
+    {
+        return;
+    }
+
+    if (type == window->xdndPosition)
+    {
+        int rootX = (int)((message->data.l[2] >> 16) & 0xFFFF);
+        int rootY = (int)(message->data.l[2] & 0xFFFF);
+        Window child = None;
+
+        XTranslateCoordinates(window->display, window->root, window->window, rootX, rootY,
+            &window->dragX, &window->dragY, &child);
+
+        window->dragTime = (Time)message->data.l[3];
+
+        if (!window->dragOffersFiles)
+        {
+            window->dragAccepted = 0;
+            SendStatus(window);
+            return;
+        }
+
+        if (window->dragPaths == NULL)
+        {
+            FetchDragData(window);
+            window->dragAccepted = 0;
+            SendStatus(window);
+            return;
+        }
+
+        OfferDrag(window);
+        return;
+    }
+
+    if (type == window->xdndLeave)
+    {
+        if (window->dragCallBack != NULL && window->dragPaths != NULL)
+        {
+            window->dragCallBack(IXEN_DRAG_LEAVE, 0, 0, "");
+        }
+
+        ForgetDrag(window);
+        return;
+    }
+
+    if (type == window->xdndDrop)
+    {
+        window->dragTime = (Time)message->data.l[2];
+
+        if (window->dragPaths != NULL || !window->dragOffersFiles)
+        {
+            FinishDrop(window);
+            return;
+        }
+
+        window->dragDropping = 1;
+        FetchDragData(window);
+    }
+}
+
+static void DropData(X11Window* window, XSelectionEvent* selection)
+{
+    window->dragFetching = 0;
+
+    if (window->dragSource == None)
+    {
+        return;
+    }
+
+    if (selection->property != None)
+    {
+        Atom type = None;
+        int format = 0;
+        unsigned long count = 0;
+        unsigned long remaining = 0;
+        unsigned char* data = NULL;
+
+        if (XGetWindowProperty(window->display, window->window, window->dropIncoming, 0,
+                PROPERTY_MAX_WORDS, True, AnyPropertyType, &type, &format, &count, &remaining, &data)
+            == Success && data != NULL)
+        {
+            if (format == 8 && count > 0)
+            {
+                char* list = malloc(count + 1);
+
+                if (list != NULL)
+                {
+                    memcpy(list, data, count);
+                    list[count] = '\0';
+
+                    free(window->dragPaths);
+                    window->dragPaths = UriList_ToPaths(list);
+                    free(list);
+                }
+            }
+
+            XFree(data);
+        }
+    }
+
+    if (window->dragDropping)
+    {
+        FinishDrop(window);
+        return;
+    }
+
+    if (window->dragPaths == NULL)
+    {
+        window->dragOffersFiles = 0;
+    }
+
+    OfferDrag(window);
+}
+
 static void Dispatch(X11Window* window, XEvent* event)
 {
     switch (event->type)
@@ -924,6 +1228,16 @@ static void Dispatch(X11Window* window, XEvent* event)
             if ((Atom)event->xclient.data.l[0] == window->wmDelete)
             {
                 window->closed = 1;
+                break;
+            }
+
+            DndMessage(window, &event->xclient);
+            break;
+
+        case SelectionNotify:
+            if (event->xselection.selection == window->xdndSelection)
+            {
+                DropData(window, &event->xselection);
             }
             break;
 
@@ -1202,6 +1516,7 @@ static void X11_Destroy(NativeWindow* handle)
 
     free(window->clipboardText);
     free(window->incomingText);
+    free(window->dragPaths);
 
     XCloseDisplay(window->display);
 
@@ -1361,6 +1676,52 @@ static void X11_SetIcon(NativeWindow* handle, const int* cardinals, int count)
     free(data);
 }
 
+static void X11_SetAcceptsFiles(NativeWindow* handle, int accepts)
+{
+    X11Window* window = (X11Window*)handle;
+
+    if (window == NULL || window->acceptsFiles == (accepts != 0))
+    {
+        return;
+    }
+
+    window->acceptsFiles = accepts != 0;
+
+    if (window->acceptsFiles)
+    {
+        Atom version = 5;
+
+        XChangeProperty(window->display, window->window, window->xdndAware, XA_ATOM, 32, PropModeReplace,
+            (const unsigned char*)&version, 1);
+    }
+    else
+    {
+        XDeleteProperty(window->display, window->window, window->xdndAware);
+    }
+
+    XFlush(window->display);
+}
+
+static void X11_RegisterDropCallBack(NativeWindow* handle, void (*callBack)(int, int, const char*))
+{
+    X11Window* window = (X11Window*)handle;
+
+    if (window != NULL)
+    {
+        window->dropCallBack = callBack;
+    }
+}
+
+static void X11_RegisterDragCallBack(NativeWindow* handle, int (*callBack)(int, int, int, const char*))
+{
+    X11Window* window = (X11Window*)handle;
+
+    if (window != NULL)
+    {
+        window->dragCallBack = callBack;
+    }
+}
+
 static void X11_ParentHandle(NativeWindow* handle, char* buffer, int size)
 {
     X11Window* window = (X11Window*)handle;
@@ -1414,5 +1775,8 @@ const NativeBackend X11_Backend =
     X11_SetIcon,
     X11_AccessibilityUpdateRange,
     X11_AccessibilityUpdateTable,
-    X11_ParentHandle
+    X11_ParentHandle,
+    X11_SetAcceptsFiles,
+    X11_RegisterDropCallBack,
+    X11_RegisterDragCallBack
 };

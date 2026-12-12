@@ -371,6 +371,30 @@ int NW_PickFiles(NativeWindow* window, int kind, const char* title, const char* 
     return FileChooser_Pick(parent, kind, title, filters, startFolder, suggestedName, result);
 }
 
+void NW_SetAcceptsFiles(NativeWindow* window, int accepts)
+{
+    if (window != NULL)
+    {
+        window->backend->setAcceptsFiles(window, accepts);
+    }
+}
+
+void NW_RegisterDropCallBack(NativeWindow* window, void callBack(int, int, const char*))
+{
+    if (window != NULL)
+    {
+        window->backend->registerDropCallBack(window, callBack);
+    }
+}
+
+void NW_RegisterDragCallBack(NativeWindow* window, int callBack(int, int, int, const char*))
+{
+    if (window != NULL)
+    {
+        window->backend->registerDragCallBack(window, callBack);
+    }
+}
+
 void NW_SetIcon(NativeWindow* window, const int* cardinals, int count)
 {
     if (window != NULL)

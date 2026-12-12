@@ -1,5 +1,6 @@
 #include "file_chooser.h"
 #include "../window/native_window.h"
+#include "../transfer/uri_list.h"
 
 #include <dbus/dbus.h>
 
@@ -56,71 +57,6 @@ static int Append(Text* text, const char* data, size_t length)
     text->data[text->length] = '\0';
 
     return 1;
-}
-
-static int HexValue(char character)
-{
-    if (character >= '0' && character <= '9')
-    {
-        return character - '0';
-    }
-
-    if (character >= 'a' && character <= 'f')
-    {
-        return character - 'a' + 10;
-    }
-
-    if (character >= 'A' && character <= 'F')
-    {
-        return character - 'A' + 10;
-    }
-
-    return -1;
-}
-
-static void AppendLocation(Text* text, const char* uri)
-{
-    if (uri == NULL || uri[0] == '\0')
-    {
-        return;
-    }
-
-    if (text->length > 0)
-    {
-        Append(text, "\n", 1);
-    }
-
-    if (strncmp(uri, "file://", 7) != 0)
-    {
-        Append(text, uri, strlen(uri));
-        return;
-    }
-
-    const char* path = uri + 7;
-
-    if (path[0] != '/')
-    {
-        path = strchr(path, '/');
-
-        if (path == NULL)
-        {
-            return;
-        }
-    }
-
-    for (const char* at = path; *at != '\0'; at++)
-    {
-        if (at[0] == '%' && HexValue(at[1]) >= 0 && HexValue(at[2]) >= 0)
-        {
-            char decoded = (char)(HexValue(at[1]) * 16 + HexValue(at[2]));
-
-            Append(text, &decoded, 1);
-            at += 2;
-            continue;
-        }
-
-        Append(text, at, 1);
-    }
 }
 
 static void OpenEntry(DBusMessageIter* dict, const char* key, const char* signature,
@@ -323,7 +259,13 @@ static int ReadResponse(DBusMessage* message, char** result)
                     const char* uri = NULL;
 
                     dbus_message_iter_get_basic(&uris, &uri);
-                    AppendLocation(&text, uri);
+
+                    if (uri != NULL)
+                    {
+                        Append(&text, uri, strlen(uri));
+                        Append(&text, "\n", 1);
+                    }
+
                     dbus_message_iter_next(&uris);
                 }
             }
@@ -332,14 +274,16 @@ static int ReadResponse(DBusMessage* message, char** result)
         dbus_message_iter_next(&dict);
     }
 
-    if (text.length == 0)
-    {
-        free(text.data);
+    char* paths = UriList_ToPaths(text.data);
 
+    free(text.data);
+
+    if (paths == NULL)
+    {
         return CANCELLED;
     }
 
-    *result = text.data;
+    *result = paths;
 
     return PICKED;
 }

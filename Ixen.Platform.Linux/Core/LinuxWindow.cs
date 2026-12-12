@@ -31,6 +31,10 @@ namespace Ixen.Platform.Linux
         private readonly LinuxApi.OnTextCallBack _onText;
         private readonly LinuxApi.OnWheelCallBack _onWheel;
         private readonly LinuxApi.OnPreferencesCallBack _onPreferences;
+        private readonly LinuxApi.OnDropCallBack _onDrop;
+        private readonly LinuxApi.OnDragCallBack _onDrag;
+        private static readonly char[] _dropSeparator = { '\n' };
+        private bool _acceptsFiles;
 
         private readonly IxenSurface _ixenSurface;
         private readonly IxenHost _host;
@@ -56,6 +60,8 @@ namespace Ixen.Platform.Linux
             _onText = OnText;
             _onWheel = OnWheel;
             _onPreferences = OnPreferences;
+            _onDrop = OnDrop;
+            _onDrag = OnDrag;
 
             _windowPtr = LinuxApi.CreateWindow(_ixenSurface.Title ?? string.Empty,
                 _ixenSurface.InitOptions.Width, _ixenSurface.InitOptions.Height);
@@ -114,6 +120,8 @@ namespace Ixen.Platform.Linux
             LinuxApi.RegisterTextCallBack(_windowPtr, _onText);
             LinuxApi.RegisterWheelCallBack(_windowPtr, _onWheel);
             LinuxApi.RegisterPreferencesCallBack(_windowPtr, _onPreferences);
+            LinuxApi.RegisterDropCallBack(_windowPtr, _onDrop);
+            LinuxApi.RegisterDragCallBack(_windowPtr, _onDrag);
 
             _accessibility.Register();
 
@@ -145,6 +153,7 @@ namespace Ixen.Platform.Linux
                 _pixelBuffer.RowBytes);
 
             _accessibility.Sync();
+            SyncAcceptsFiles();
 
             _paints++;
 
@@ -156,6 +165,46 @@ namespace Ixen.Platform.Linux
             {
                 RequestRepaint();
             }
+        }
+
+        private void SyncAcceptsFiles()
+        {
+            bool wanted = _ixenSurface.AcceptsDrops;
+
+            if (wanted == _acceptsFiles)
+            {
+                return;
+            }
+
+            _acceptsFiles = wanted;
+
+            LinuxApi.SetWindowAcceptsFiles(_windowPtr, wanted ? 1 : 0);
+        }
+
+        private void OnDrop(int x, int y, string paths)
+        {
+            if (string.IsNullOrEmpty(paths))
+            {
+                return;
+            }
+
+            _host.PointerDrop(x, y, paths.Split(_dropSeparator, StringSplitOptions.RemoveEmptyEntries));
+        }
+
+        private int OnDrag(int kind, int x, int y, string paths)
+        {
+            if ((LinuxDragKind)kind == LinuxDragKind.Leave)
+            {
+                _host.PointerDragLeave();
+                return 0;
+            }
+
+            if (string.IsNullOrEmpty(paths))
+            {
+                return 0;
+            }
+
+            return _host.PointerDragOver(x, y, paths.Split(_dropSeparator, StringSplitOptions.RemoveEmptyEntries)) ? 1 : 0;
         }
 
         private string _capturePath;

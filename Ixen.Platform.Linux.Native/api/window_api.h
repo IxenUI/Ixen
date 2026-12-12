@@ -20,6 +20,9 @@ IXEN_API_ENTRY void WA_SetWindowCursorImage(NativeWindow* window, const void* pi
 IXEN_API_ENTRY void WA_SetWindowIcon(NativeWindow* window, const int* cardinals, int count);
 IXEN_API_ENTRY int WA_PickFiles(NativeWindow* window, int kind, const char* title, const char* filters, const char* startFolder, const char* suggestedName, char** result);
 IXEN_API_ENTRY void WA_FreePicked(char* result);
+IXEN_API_ENTRY void WA_SetWindowAcceptsFiles(NativeWindow* window, int accepts);
+IXEN_API_ENTRY void WA_RegisterDropCallBack(NativeWindow* window, void callBack(int, int, const char*));
+IXEN_API_ENTRY void WA_RegisterDragCallBack(NativeWindow* window, int callBack(int, int, int, const char*));
 IXEN_API_ENTRY void WA_AccessibilityUpdateRange(NativeWindow* window, int identifier, int hasRange, double minimum, double maximum, double value, double step);
 IXEN_API_ENTRY void WA_AccessibilityUpdateTable(NativeWindow* window, int identifier, int rowCount, int columnCount, int rowIndex, int columnIndex);
 IXEN_API_ENTRY void WA_RegisterPaintCallBack(NativeWindow* window, void callBack(int, int));

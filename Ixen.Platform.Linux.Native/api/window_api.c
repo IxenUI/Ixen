@@ -77,6 +77,21 @@ void WA_FreePicked(char* result)
     free(result);
 }
 
+void WA_SetWindowAcceptsFiles(NativeWindow* window, int accepts)
+{
+    NW_SetAcceptsFiles(window, accepts);
+}
+
+void WA_RegisterDropCallBack(NativeWindow* window, void callBack(int, int, const char*))
+{
+    NW_RegisterDropCallBack(window, callBack);
+}
+
+void WA_RegisterDragCallBack(NativeWindow* window, int callBack(int, int, int, const char*))
+{
+    NW_RegisterDragCallBack(window, callBack);
+}
+
 void WA_AccessibilityUpdateRange(NativeWindow* window, int identifier, int hasRange, double minimum,
     double maximum, double value, double step)
 {
