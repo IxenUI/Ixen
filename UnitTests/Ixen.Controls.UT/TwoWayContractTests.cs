@@ -113,6 +113,8 @@ namespace Ixen.Controls.UT
                 {
                     "CheckBox.Checked",
                     "ComboBox.SelectedIndex",
+                    "DatePicker.RangeEnd",
+                    "DatePicker.RangeStart",
                     "DatePicker.Value",
                     "Dialog.Open",
                     "Expander.Expanded",

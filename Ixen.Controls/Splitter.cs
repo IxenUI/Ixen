@@ -31,6 +31,9 @@ namespace Ixen.Controls
 
         private bool _collapsible;
         private bool _collapsed;
+        private float _collapseBelow = float.NaN;
+        private bool _autoCollapsed;
+        private bool _heldOpen;
 
         private VisualElement _target;
         private float _applied = float.NaN;
@@ -141,6 +144,21 @@ namespace Ixen.Controls
             set => Collapse(value, false);
         }
 
+        public float CollapseBelow
+        {
+            get => _collapseBelow;
+            set
+            {
+                _collapseBelow = value > 0 ? value : float.NaN;
+
+                InvalidateLayout();
+            }
+        }
+
+        public bool IsAutoCollapsed => _autoCollapsed;
+
+        public bool IsFolded => _collapsed || _autoCollapsed;
+
         public VisualElement Target => _target ?? FindTarget();
 
         public bool IsDragging => _dragging;
@@ -209,19 +227,128 @@ namespace Ixen.Controls
                 _applied = float.NaN;
             }
 
+            FollowRoom();
             Reapply();
         }
 
-        private float Applied => _collapsed ? 0 : _size;
+        protected override bool PrepassFollowsSize => !float.IsNaN(_collapseBelow);
 
-        private void Reapply()
+        protected override bool OnMeasured()
         {
-            if (_target == null || (float.IsNaN(_size) && !_collapsed))
+            bool? narrow = Narrow();
+
+            if (!narrow.HasValue)
+            {
+                return false;
+            }
+
+            return narrow.Value ? !_autoCollapsed && !_heldOpen : _autoCollapsed || _heldOpen;
+        }
+
+        private bool? Narrow()
+        {
+            VisualElement parent = Parent;
+
+            if (float.IsNaN(_collapseBelow) || parent == null)
+            {
+                return null;
+            }
+
+            float room = _vertical ? parent.ContentHeight : parent.ContentWidth;
+
+            if (room <= 0)
+            {
+                return null;
+            }
+
+            return room < _collapseBelow;
+        }
+
+        private void FollowRoom()
+        {
+            bool? narrow = Narrow();
+
+            if (!narrow.HasValue)
+            {
+                if (float.IsNaN(_collapseBelow) && (_autoCollapsed || _heldOpen))
+                {
+                    _heldOpen = false;
+                    SetAutoCollapsed(false);
+                }
+
+                return;
+            }
+
+            if (!narrow.Value)
+            {
+                _heldOpen = false;
+                SetAutoCollapsed(false);
+            }
+            else if (!_heldOpen)
+            {
+                SetAutoCollapsed(true);
+            }
+        }
+
+        private void SetAutoCollapsed(bool folded)
+        {
+            if (_autoCollapsed == folded)
             {
                 return;
             }
 
-            if (_collapsed)
+            if (folded)
+            {
+                KeepSize();
+            }
+
+            _autoCollapsed = folded;
+
+            ShowFolded();
+        }
+
+        private void KeepSize()
+        {
+            if (!float.IsNaN(_size))
+            {
+                return;
+            }
+
+            float current = (float)Math.Round(Current);
+
+            _size = current;
+
+            if (float.IsNaN(_initial))
+            {
+                _initial = current;
+            }
+        }
+
+        private void ShowFolded()
+        {
+            ToggleState(COLLAPSED, IsFolded);
+            AccessibleValue = Current.ToString(CultureInfo.InvariantCulture);
+
+            if (_target != null)
+            {
+                Reapply();
+            }
+            else
+            {
+                InvalidateLayout();
+            }
+        }
+
+        private float Applied => IsFolded ? 0 : _size;
+
+        private void Reapply()
+        {
+            if (_target == null || (float.IsNaN(_size) && !IsFolded))
+            {
+                return;
+            }
+
+            if (IsFolded)
             {
                 Hide(_target);
             }
@@ -283,31 +410,14 @@ namespace Ixen.Controls
                 return;
             }
 
-            if (collapsed && float.IsNaN(_size))
+            if (collapsed)
             {
-                float current = (float)Math.Round(Current);
-
-                _size = current;
-
-                if (float.IsNaN(_initial))
-                {
-                    _initial = current;
-                }
+                KeepSize();
             }
 
             _collapsed = collapsed;
 
-            ToggleState(COLLAPSED, collapsed);
-            AccessibleValue = Current.ToString(CultureInfo.InvariantCulture);
-
-            if (_target != null)
-            {
-                Reapply();
-            }
-            else
-            {
-                InvalidateLayout();
-            }
+            ShowFolded();
 
             if (interactive)
             {
@@ -380,7 +490,7 @@ namespace Ixen.Controls
         {
             get
             {
-                if (_collapsed)
+                if (IsFolded)
                 {
                     return 0;
                 }
@@ -455,20 +565,50 @@ namespace Ixen.Controls
                 return;
             }
 
+            HoldOpen();
             Collapse(false, true);
             Set(value, true);
         }
 
+        private void HoldOpen()
+        {
+            if (!_autoCollapsed)
+            {
+                return;
+            }
+
+            _heldOpen = true;
+            _autoCollapsed = false;
+
+            ShowFolded();
+        }
+
         private void ToggleCollapsed()
         {
-            if (!_collapsible || !IsEnabled || Target == null)
+            if (!IsEnabled || Target == null)
             {
                 return;
             }
 
             _target = Target;
 
-            Collapse(!_collapsed, true);
+            if (_autoCollapsed)
+            {
+                HoldOpen();
+                return;
+            }
+
+            if (_heldOpen && !_collapsible)
+            {
+                _heldOpen = false;
+                SetAutoCollapsed(true);
+                return;
+            }
+
+            if (_collapsible)
+            {
+                Collapse(!_collapsed, true);
+            }
         }
 
         private float Sign => _resizesNext ? -1 : 1;
@@ -553,7 +693,7 @@ namespace Ixen.Controls
                 return;
             }
 
-            if (args.Key == Key.Enter && args.Modifiers == KeyModifiers.None && _collapsible)
+            if (args.Key == Key.Enter && args.Modifiers == KeyModifiers.None && (_collapsible || _autoCollapsed || _heldOpen))
             {
                 args.Handled = true;
                 ToggleCollapsed();

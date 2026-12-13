@@ -37,6 +37,8 @@ namespace Ixen.Controls
         private const string DEFAULT_FORMAT = "d";
 
         public event EventHandler<EventArgs> ValueChanged;
+        public event EventHandler<EventArgs> RangeStartChanged;
+        public event EventHandler<EventArgs> RangeEndChanged;
 
         private readonly VisualElement _label;
         private VisualElement _title;
@@ -59,6 +61,11 @@ namespace Ixen.Controls
         private string _placeholder;
         private string _format = DEFAULT_FORMAT;
         private bool _interacting;
+        private bool _selectsRange;
+        private DateTime? _start;
+        private DateTime? _end;
+        private DateTime? _anchor;
+        private DateTime _cursor = Today();
 
         public DatePicker()
         {
@@ -148,6 +155,12 @@ namespace Ixen.Controls
             if (_view == DatePickerView.Months)
             {
                 _month = date;
+
+                if (_selectsRange)
+                {
+                    _cursor = new DateTime(date.Year, date.Month, Math.Min(_cursor.Day, DateTime.DaysInMonth(date.Year, date.Month)));
+                }
+
                 ShowView(DatePickerView.Days);
             }
             else
@@ -219,6 +232,70 @@ namespace Ixen.Controls
             set => Set(value);
         }
 
+        public bool SelectsRange
+        {
+            get => _selectsRange;
+            set
+            {
+                if (_selectsRange == value)
+                {
+                    return;
+                }
+
+                _selectsRange = value;
+                _anchor = null;
+
+                Rebuild();
+                Refresh();
+            }
+        }
+
+        public DateTime? RangeStart
+        {
+            get => _end.HasValue && _start.HasValue && _end.Value < _start.Value ? _end : _start;
+            set => SetRange(value, _end);
+        }
+
+        public DateTime? RangeEnd
+        {
+            get => _end.HasValue && _start.HasValue && _end.Value < _start.Value ? _start : _end;
+            set => SetRange(_start, value);
+        }
+
+        public bool IsPickingRangeEnd => _anchor.HasValue;
+
+        public DateTime Cursor => _cursor;
+
+        private void SetRange(DateTime? start, DateTime? end)
+        {
+            start = start.HasValue && CanSelect(start.Value) ? start.Value.Date : (DateTime?)null;
+            end = end.HasValue && CanSelect(end.Value) ? end.Value.Date : (DateTime?)null;
+
+            DateTime? oldStart = RangeStart;
+            DateTime? oldEnd = RangeEnd;
+
+            _start = start;
+            _end = end;
+
+            Rebuild();
+            Refresh();
+
+            if (!_interacting)
+            {
+                return;
+            }
+
+            if (!Nullable.Equals(oldStart, RangeStart))
+            {
+                RangeStartChanged?.Invoke(this, EventArgs.Empty);
+            }
+
+            if (!Nullable.Equals(oldEnd, RangeEnd))
+            {
+                RangeEndChanged?.Invoke(this, EventArgs.Empty);
+            }
+        }
+
         public void Open()
         {
             if (!IsEnabled || _menu.Open)
@@ -226,7 +303,9 @@ namespace Ixen.Controls
                 return;
             }
 
-            _month = Month(_value ?? Today());
+            _anchor = null;
+            _cursor = _selectsRange ? RangeEnd ?? RangeStart ?? Today() : _value ?? Today();
+            _month = Month(_cursor);
 
             ShowView(DatePickerView.Days);
 
@@ -390,6 +469,7 @@ namespace Ixen.Controls
                 var day = new DatePickerDay();
 
                 day.PointerClick += OnDayClick;
+                day.PointerEnter += OnDayEnter;
 
                 _days.Add(day);
                 days.AddChild(day);
@@ -463,17 +543,42 @@ namespace Ixen.Controls
             DateTime start = first.AddDays(-offset);
             DateTime today = Today();
 
+            DateTime? low = null;
+            DateTime? high = null;
+
+            if (_selectsRange)
+            {
+                if (_anchor.HasValue)
+                {
+                    low = _anchor.Value <= _cursor ? _anchor : _cursor;
+                    high = _anchor.Value <= _cursor ? _cursor : _anchor;
+                }
+                else
+                {
+                    low = RangeStart;
+                    high = RangeEnd ?? RangeStart;
+                }
+            }
+
             for (int i = 0; i < _days.Count; i++)
             {
                 DateTime date = start.AddDays(i);
+                bool opens = low.HasValue && date == low.Value;
+                bool closes = high.HasValue && date == high.Value;
 
                 _days[i].Set(
                     date,
                     _culture,
                     date.Month == _month.Month && date.Year == _month.Year,
                     date == today,
-                    _value.HasValue && _value.Value.Date == date,
+                    _selectsRange ? opens || closes : _value.HasValue && _value.Value.Date == date,
                     CanSelect(date));
+
+                _days[i].SetRange(
+                    opens,
+                    closes,
+                    low.HasValue && high.HasValue && date > low.Value && date < high.Value,
+                    _selectsRange && date == _cursor);
             }
         }
 
@@ -525,6 +630,27 @@ namespace Ixen.Controls
 
         private void Refresh()
         {
+            if (_selectsRange)
+            {
+                DateTime? first = RangeStart;
+                DateTime? last = RangeEnd;
+
+                if (!first.HasValue)
+                {
+                    _label.Text = _placeholder ?? string.Empty;
+                }
+                else if (!last.HasValue || last.Value == first.Value)
+                {
+                    _label.Text = first.Value.ToString(_format, _culture);
+                }
+                else
+                {
+                    _label.Text = first.Value.ToString(_format, _culture) + " – " + last.Value.ToString(_format, _culture);
+                }
+
+                return;
+            }
+
             _label.Text = _value.HasValue
                 ? _value.Value.ToString(_format, _culture)
                 : _placeholder ?? string.Empty;
@@ -612,10 +738,87 @@ namespace Ixen.Controls
 
             args.Handled = true;
 
-            Pick(day.Date, true);
+            if (_selectsRange)
+            {
+                PickRange(day.Date);
+            }
+            else
+            {
+                Pick(day.Date, true);
+            }
         }
 
-        private void OnMenuClosed(object sender, EventArgs args) => RemoveState(OPEN);
+        private void OnDayEnter(object sender, PointerEventArgs args)
+        {
+            if (sender is DatePickerDay day && _selectsRange && _anchor.HasValue && day.IsEnabled)
+            {
+                _cursor = day.Date;
+
+                Rebuild();
+            }
+        }
+
+        private void PickRange(DateTime date)
+        {
+            date = date.Date;
+
+            if (!CanSelect(date))
+            {
+                return;
+            }
+
+            _cursor = date;
+
+            if (!_anchor.HasValue)
+            {
+                _anchor = date;
+
+                Rebuild();
+                return;
+            }
+
+            DateTime anchor = _anchor.Value;
+
+            _anchor = null;
+            _interacting = true;
+
+            try
+            {
+                SetRange(anchor <= date ? anchor : date, anchor <= date ? date : anchor);
+            }
+            finally
+            {
+                _interacting = false;
+            }
+
+            Close();
+            Focus();
+        }
+
+        private void MoveCursor(DateTime date)
+        {
+            if (!CanSelect(date))
+            {
+                return;
+            }
+
+            _cursor = date.Date;
+            _month = Month(_cursor);
+
+            Rebuild();
+        }
+
+        private void OnMenuClosed(object sender, EventArgs args)
+        {
+            RemoveState(OPEN);
+
+            if (_anchor.HasValue)
+            {
+                _anchor = null;
+
+                Rebuild();
+            }
+        }
 
         private void OnPointerClick(object sender, PointerEventArgs args)
         {
@@ -663,7 +866,16 @@ namespace Ixen.Controls
                 case Key.Enter:
                 case Key.Space:
                     args.Handled = true;
-                    Toggle();
+
+                    if (_selectsRange && _menu.Open)
+                    {
+                        PickRange(_cursor);
+                    }
+                    else
+                    {
+                        Toggle();
+                    }
+
                     break;
 
                 case Key.Escape:
@@ -764,6 +976,12 @@ namespace Ixen.Controls
 
             args.Handled = true;
 
+            if (_selectsRange)
+            {
+                MoveCursor(_cursor.AddDays(days));
+                return;
+            }
+
             Pick((_value ?? Today()).AddDays(days), false);
         }
 
@@ -775,6 +993,12 @@ namespace Ixen.Controls
             }
 
             args.Handled = true;
+
+            if (_selectsRange)
+            {
+                MoveCursor(_cursor.AddMonths(months));
+                return;
+            }
 
             Pick((_value ?? Today()).AddMonths(months), false);
         }

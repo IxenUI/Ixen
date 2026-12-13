@@ -14,6 +14,7 @@ namespace Ixen.Controls
         public const string SUGGESTION = "SearchSuggestion";
         public const string SUGGESTION_TEXT = "SearchSuggestionText";
         public const string SUGGESTION_MATCH = "SearchSuggestionMatch";
+        public const string GROUP_HEADER = "SearchSuggestionHeader";
         public const string ACTIVE = "active";
 
         public event EventHandler<EventArgs> QueryChanged;
@@ -25,6 +26,9 @@ namespace Ixen.Controls
         private readonly VisualElement _list;
         private readonly List<VisualElement> _rows = new();
         private readonly List<string> _suggestions = new();
+        private readonly List<int> _groupOf = new();
+        private readonly List<string> _groups = new();
+        private readonly List<VisualElement> _headers = new();
 
         private int _highlighted = -1;
         private bool _highlightsMatch = true;
@@ -110,22 +114,71 @@ namespace Ixen.Controls
 
         public VisualElement Popup => _popup;
 
+        public string GroupOf(int index)
+        {
+            if (index < 0 || index >= _groupOf.Count || _groupOf[index] < 0)
+            {
+                return null;
+            }
+
+            return _groups[_groupOf[index]];
+        }
+
         public void SetSuggestions(IEnumerable<string> suggestions)
         {
             _suggestions.Clear();
+            _groupOf.Clear();
+            _groups.Clear();
 
             if (suggestions != null)
             {
-                _suggestions.AddRange(suggestions);
+                foreach (string suggestion in suggestions)
+                {
+                    _suggestions.Add(suggestion);
+                    _groupOf.Add(-1);
+                }
             }
 
+            Refill();
+        }
+
+        public void SetSuggestions(IEnumerable<SearchGroup> groups)
+        {
+            _suggestions.Clear();
+            _groupOf.Clear();
+            _groups.Clear();
+
+            if (groups != null)
+            {
+                foreach (SearchGroup group in groups)
+                {
+                    if (group == null || group.Suggestions.Count == 0)
+                    {
+                        continue;
+                    }
+
+                    _groups.Add(group.Title);
+
+                    foreach (string suggestion in group.Suggestions)
+                    {
+                        _suggestions.Add(suggestion);
+                        _groupOf.Add(_groups.Count - 1);
+                    }
+                }
+            }
+
+            Refill();
+        }
+
+        public void Close() => SetOpen(false);
+
+        private void Refill()
+        {
             Fill();
             Highlight(-1);
 
             SetOpen(_wanted && _suggestions.Count > 0 && Focused);
         }
-
-        public void Close() => SetOpen(false);
 
         private void Fill()
         {
@@ -140,21 +193,39 @@ namespace Ixen.Controls
                 row.PointerClick += OnRowClick;
 
                 _rows.Add(row);
-                _list.AddChild(row);
             }
 
-            for (int i = 0; i < _rows.Count; i++)
+            while (_headers.Count < _groups.Count)
             {
-                bool used = i < _suggestions.Count;
+                var header = new VisualElement { TypeName = GROUP_HEADER, Role = AccessibleRole.Heading };
 
-                _rows[i].Label = used ? _suggestions[i] : null;
-                _rows[i].Styles.Visibility = new VisibilityStyleDescriptor
-                {
-                    Value = used ? Visibility.Visible : Visibility.Hidden
-                };
-                _rows[i].Styles.Height = used ? new HeightStyleDescriptor() : new HeightStyleDescriptor { Unit = SizeUnit.Pixels, Value = 0 };
-                _rows[i].Invalidate();
+                header.PointerDown += OnRowDown;
+                header.PointerUp += OnRowUp;
+
+                _headers.Add(header);
             }
+
+            foreach (VisualElement stale in new List<VisualElement>(_list.ChildElements))
+            {
+                _list.RemoveChild(stale);
+            }
+
+            for (int i = 0; i < _suggestions.Count; i++)
+            {
+                int group = _groupOf[i];
+
+                if (group >= 0 && (i == 0 || _groupOf[i - 1] != group) && !string.IsNullOrEmpty(_groups[group]))
+                {
+                    _headers[group].Text = _groups[group];
+                    _headers[group].InvalidateLayout();
+                    _list.AddChild(_headers[group]);
+                }
+
+                _rows[i].Label = _suggestions[i];
+                _list.AddChild(_rows[i]);
+            }
+
+            _list.Invalidate();
 
             Mark();
         }
@@ -333,6 +404,7 @@ namespace Ixen.Controls
         private void Choose(int index)
         {
             string text = _suggestions[index];
+            string group = GroupOf(index);
 
             _wanted = false;
             _quiet = true;
@@ -349,7 +421,7 @@ namespace Ixen.Controls
 
             SetOpen(false);
 
-            SuggestionChosen?.Invoke(this, new SearchEventArgs(text, index));
+            SuggestionChosen?.Invoke(this, new SearchEventArgs(text, index, group));
         }
 
         private void Submit()
