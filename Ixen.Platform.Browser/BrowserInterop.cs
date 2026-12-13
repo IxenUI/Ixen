@@ -9,7 +9,10 @@ namespace Ixen.Platform.Browser
         internal const string MODULE = "ixen";
 
         [JSImport("attach", MODULE)]
-        internal static partial Task Attach(string canvasId);
+        internal static partial Task<bool> Attach(string canvasId);
+
+        [JSImport("setCursor", MODULE)]
+        internal static partial void SetCursor(string css);
 
         [JSImport("requestFrame", MODULE)]
         internal static partial void RequestFrame();

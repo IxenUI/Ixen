@@ -1,4 +1,5 @@
 using Ixen.Core;
+using Ixen.Core.Input;
 using System;
 using System.Runtime.InteropServices.JavaScript;
 using System.Threading.Tasks;
@@ -31,7 +32,10 @@ namespace Ixen.Platform.Browser
 
             BrowserWindow.Current = window;
 
-            await BrowserInterop.Attach(canvasId);
+            if (await BrowserInterop.Attach(canvasId))
+            {
+                surface.AcceleratorModifier = KeyModifiers.Meta;
+            }
 
             return window.Host;
         }
