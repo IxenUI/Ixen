@@ -92,6 +92,147 @@ namespace Ixen.Controls.UT
             Layout();
         }
 
+        private int _folds;
+
+        private void BuildCollapsible()
+        {
+            Build();
+
+            _splitter.Size = 220;
+            _splitter.Minimum = 150;
+            _splitter.Collapsible = true;
+            _splitter.CollapsedChanged += (sender, e) => _folds++;
+            Layout();
+        }
+
+        [TestMethod]
+        public void ADragBelowHalfTheMinimumFoldsThePaneAndADragOutUnfoldsIt()
+        {
+            BuildCollapsible();
+
+            Drag(-160, 0);
+
+            Assert.IsTrue(_splitter.Collapsed, "60 is under half of 150");
+            Assert.AreEqual(0f, _first.ActualWidth);
+            Assert.AreEqual(Visibility.Hidden, _first.Styles.Visibility.Value, "a folded pane is out of sight, not a sliver");
+            Assert.AreEqual(WIDTH - BAR, _second.ActualWidth, "the other pane takes the room");
+            Assert.AreEqual(220f, _splitter.Size, "the size is kept for when it comes back");
+            Assert.IsTrue(_splitter.HasState(Splitter.COLLAPSED));
+            Assert.AreEqual(1, _folds);
+
+            Drag(100, 0);
+
+            Assert.IsFalse(_splitter.Collapsed);
+            Assert.AreEqual(150f, _first.ActualWidth, "out again, at least at the minimum");
+            Assert.AreEqual(Visibility.Visible, _first.Styles.Visibility.Value);
+            Assert.AreEqual(2, _folds);
+        }
+
+        [TestMethod]
+        public void ADragThatStopsAboveHalfTheMinimumStopsAtTheMinimum()
+        {
+            BuildCollapsible();
+
+            Drag(-130, 0);
+
+            Assert.IsFalse(_splitter.Collapsed, "90 is more than half of 150");
+            Assert.AreEqual(150f, _splitter.Size);
+            Assert.AreEqual(0, _folds);
+        }
+
+        [TestMethod]
+        public void EnterFoldsAndUnfoldsAtTheSameSize()
+        {
+            BuildCollapsible();
+            _surface.Focus(_splitter);
+
+            _surface.KeyDown(Key.Enter, KeyModifiers.None);
+            Layout();
+
+            Assert.IsTrue(_splitter.Collapsed);
+            Assert.AreEqual(0f, _first.ActualWidth);
+
+            _surface.KeyDown(Key.Enter, KeyModifiers.None);
+            Layout();
+
+            Assert.IsFalse(_splitter.Collapsed);
+            Assert.AreEqual(220f, _first.ActualWidth);
+            Assert.AreEqual(2, _folds);
+        }
+
+        [TestMethod]
+        public void WithoutCollapsibleNoGestureFolds()
+        {
+            Build();
+            _splitter.Size = 220;
+            _splitter.Minimum = 150;
+            _splitter.CollapsedChanged += (sender, e) => _folds++;
+            Layout();
+            _surface.Focus(_splitter);
+
+            Drag(-500, 0);
+            _surface.KeyDown(Key.Enter, KeyModifiers.None);
+            Layout();
+
+            Assert.IsFalse(_splitter.Collapsed);
+            Assert.AreEqual(150f, _first.ActualWidth);
+            Assert.AreEqual(0, _folds);
+        }
+
+        [TestMethod]
+        public void CodeCanFoldAPaneAndThatIsNotAnInteraction()
+        {
+            Build();
+            _splitter.CollapsedChanged += (sender, e) => _folds++;
+
+            float natural = _first.ActualWidth;
+
+            _splitter.Collapsed = true;
+            Layout();
+
+            Assert.AreEqual(0f, _first.ActualWidth, "even before any size was given, and without Collapsible");
+            Assert.AreEqual(0, _folds);
+
+            _splitter.Collapsed = false;
+            Layout();
+
+            Assert.AreEqual(natural, _first.ActualWidth, 0.5f, "back to the width it had");
+        }
+
+        [TestMethod]
+        public void AFoldedPaneHoldsNoFocusAndIsNotRead()
+        {
+            BuildCollapsible();
+
+            var field = new TextField { Name = "inside" };
+            _first.AddChild(field);
+            Layout();
+            _surface.Focus(field);
+
+            _splitter.Collapsed = true;
+            Layout();
+
+            Assert.AreNotEqual(field, _surface.FocusedElement, "the focus leaves a pane nobody can see");
+
+            AccessibleNode tree = _surface.BuildAccessibilityTree();
+
+            Assert.IsFalse(Walk(tree).Any(n => n.Element == field));
+            Assert.AreEqual(0f, Walk(tree).First(n => n.Element == _splitter).RangeValue, "the bar reads 0");
+        }
+
+        private static System.Collections.Generic.IEnumerable<AccessibleNode> Walk(AccessibleNode node)
+        {
+            yield return node;
+
+            foreach (AccessibleNode child in node.Children)
+            {
+                foreach (AccessibleNode descendant in Walk(child))
+                {
+                    yield return descendant;
+                }
+            }
+        }
+
         [TestMethod]
         public void TheSizeIsWrittenOnThePaneBeforeIt()
         {

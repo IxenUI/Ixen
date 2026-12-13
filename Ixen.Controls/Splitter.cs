@@ -14,8 +14,10 @@ namespace Ixen.Controls
         public const string VERTICAL = "vertical";
         public const string HORIZONTAL = "horizontal";
         public const string DRAGGING = "dragging";
+        public const string COLLAPSED = "collapsed";
 
         public event EventHandler<EventArgs> SizeChanged;
+        public event EventHandler<EventArgs> CollapsedChanged;
 
         private readonly VisualElement _line;
 
@@ -27,9 +29,14 @@ namespace Ixen.Controls
         private bool _vertical;
         private bool _resizesNext;
 
+        private bool _collapsible;
+        private bool _collapsed;
+
         private VisualElement _target;
         private float _applied = float.NaN;
         private bool _appliedVertical;
+        private VisualElement _hidden;
+        private VisibilityStyleDescriptor _hiddenVisibility;
 
         private bool _dragging;
         private float _dragFrom;
@@ -122,6 +129,18 @@ namespace Ixen.Controls
             set => _step = value <= 0 ? 1 : value;
         }
 
+        public bool Collapsible
+        {
+            get => _collapsible;
+            set => _collapsible = value;
+        }
+
+        public bool Collapsed
+        {
+            get => _collapsed;
+            set => Collapse(value, false);
+        }
+
         public VisualElement Target => _target ?? FindTarget();
 
         public bool IsDragging => _dragging;
@@ -185,6 +204,7 @@ namespace Ixen.Controls
 
             if (target != _target)
             {
+                Reveal();
                 _target = target;
                 _applied = float.NaN;
             }
@@ -192,14 +212,25 @@ namespace Ixen.Controls
             Reapply();
         }
 
+        private float Applied => _collapsed ? 0 : _size;
+
         private void Reapply()
         {
-            if (_target == null || float.IsNaN(_size))
+            if (_target == null || (float.IsNaN(_size) && !_collapsed))
             {
                 return;
             }
 
-            if (_applied == _size && _appliedVertical == _vertical)
+            if (_collapsed)
+            {
+                Hide(_target);
+            }
+            else
+            {
+                Reveal();
+            }
+
+            if (_applied == Applied && _appliedVertical == _vertical)
             {
                 return;
             }
@@ -209,12 +240,79 @@ namespace Ixen.Controls
                 Constrain(_target, _appliedVertical, null);
             }
 
-            Constrain(_target, _vertical, _size);
+            Constrain(_target, _vertical, Applied);
 
-            _applied = _size;
+            _applied = Applied;
             _appliedVertical = _vertical;
 
             _target.Invalidate();
+        }
+
+        private void Hide(VisualElement target)
+        {
+            if (_hidden == target)
+            {
+                return;
+            }
+
+            Reveal();
+
+            _hidden = target;
+            _hiddenVisibility = target.Styles.Visibility;
+            target.Styles.Visibility = new VisibilityStyleDescriptor { Value = Visibility.Hidden };
+            target.Invalidate();
+        }
+
+        private void Reveal()
+        {
+            if (_hidden == null)
+            {
+                return;
+            }
+
+            _hidden.Styles.Visibility = _hiddenVisibility ?? new VisibilityStyleDescriptor();
+            _hidden.Invalidate();
+            _hidden = null;
+            _hiddenVisibility = null;
+        }
+
+        private void Collapse(bool collapsed, bool interactive)
+        {
+            if (collapsed == _collapsed)
+            {
+                return;
+            }
+
+            if (collapsed && float.IsNaN(_size))
+            {
+                float current = (float)Math.Round(Current);
+
+                _size = current;
+
+                if (float.IsNaN(_initial))
+                {
+                    _initial = current;
+                }
+            }
+
+            _collapsed = collapsed;
+
+            ToggleState(COLLAPSED, collapsed);
+            AccessibleValue = Current.ToString(CultureInfo.InvariantCulture);
+
+            if (_target != null)
+            {
+                Reapply();
+            }
+            else
+            {
+                InvalidateLayout();
+            }
+
+            if (interactive)
+            {
+                CollapsedChanged?.Invoke(this, EventArgs.Empty);
+            }
         }
 
         private static void Constrain(VisualElement target, bool vertical, float? size)
@@ -282,6 +380,11 @@ namespace Ixen.Controls
         {
             get
             {
+                if (_collapsed)
+                {
+                    return 0;
+                }
+
                 if (!float.IsNaN(_size))
                 {
                     return _size;
@@ -345,7 +448,27 @@ namespace Ixen.Controls
 
             _target = Target;
 
+            if (_collapsible && (value < _minimum / 2 || value <= 0))
+            {
+                Collapse(true, true);
+
+                return;
+            }
+
+            Collapse(false, true);
             Set(value, true);
+        }
+
+        private void ToggleCollapsed()
+        {
+            if (!_collapsible || !IsEnabled || Target == null)
+            {
+                return;
+            }
+
+            _target = Target;
+
+            Collapse(!_collapsed, true);
         }
 
         private float Sign => _resizesNext ? -1 : 1;
@@ -426,6 +549,14 @@ namespace Ixen.Controls
             {
                 args.Handled = true;
                 Interact(Current + (Sign * (args.Key == forth ? amount : -amount)));
+
+                return;
+            }
+
+            if (args.Key == Key.Enter && args.Modifiers == KeyModifiers.None && _collapsible)
+            {
+                args.Handled = true;
+                ToggleCollapsed();
 
                 return;
             }

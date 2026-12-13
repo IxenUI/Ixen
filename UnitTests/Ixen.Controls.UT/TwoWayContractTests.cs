@@ -124,6 +124,7 @@ namespace Ixen.Controls.UT
                     "RangeSlider.Upper",
                     "SearchBox.Query",
                     "Slider.Value",
+                    "Splitter.Collapsed",
                     "Splitter.Size",
                     "Switch.Checked",
                     "TabControl.SelectedIndex",
