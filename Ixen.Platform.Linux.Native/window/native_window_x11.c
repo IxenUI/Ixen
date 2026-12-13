@@ -27,8 +27,29 @@
 #define PROPERTY_MAX_WORDS (1 << 20)
 #define WHEEL_NOTCH 120
 #define DEFAULT_DPI 96
+#define TRANSFER_COUNT 8
+#define INCR_CHUNK_BYTES (256 * 1024)
+#define READ_CHUNK_WORDS (64 * 1024)
 
 typedef struct X11Window X11Window;
+
+typedef struct OutgoingTransfer
+{
+    Window requestor;
+    Atom property;
+    Atom target;
+    char* data;
+    size_t length;
+    size_t offset;
+} OutgoingTransfer;
+
+static int IgnoreError(Display* display, XErrorEvent* error)
+{
+    (void)display;
+    (void)error;
+
+    return 0;
+}
 
 static void X11_Destroy(NativeWindow* handle);
 static void X11_Invalidate(NativeWindow* handle);
@@ -113,6 +134,9 @@ struct X11Window
 
     char* clipboardText;
     char* incomingText;
+    size_t incomingLength;
+    Atom incr;
+    OutgoingTransfer transfers[TRANSFER_COUNT];
 
     unsigned char down[KEYCODE_COUNT];
 
@@ -305,6 +329,8 @@ NativeWindow* X11_Create(const char* title, int width, int height)
         return NULL;
     }
 
+    XSetErrorHandler(IgnoreError);
+
     int screen = DefaultScreen(display);
     XVisualInfo visual;
 
@@ -358,6 +384,7 @@ NativeWindow* X11_Create(const char* title, int width, int height)
     window->targets = XInternAtom(display, "TARGETS", False);
     window->text = XInternAtom(display, "TEXT", False);
     window->incoming = XInternAtom(display, "IXEN_CLIPBOARD", False);
+    window->incr = XInternAtom(display, "INCR", False);
     window->resources = XInternAtom(display, "RESOURCE_MANAGER", False);
     window->wmDelete = XInternAtom(display, "WM_DELETE_WINDOW", False);
     window->xdndAware = XInternAtom(display, "XdndAware", False);
@@ -656,43 +683,225 @@ static void X11_SetCursorImage(NativeWindow* handle, const void* pixels, int wid
     ApplyCursor(window, cursor);
 }
 
-static void ReadSelection(X11Window* window, XSelectionEvent* selection)
+static void ForgetIncoming(X11Window* window)
+{
+    free(window->incomingText);
+    window->incomingText = NULL;
+    window->incomingLength = 0;
+}
+
+static int AppendIncoming(X11Window* window, const unsigned char* data, size_t length)
+{
+    char* grown = realloc(window->incomingText, window->incomingLength + length + 1);
+
+    if (grown == NULL)
+    {
+        ForgetIncoming(window);
+        return 0;
+    }
+
+    memcpy(grown + window->incomingLength, data, length);
+    window->incomingLength += length;
+    grown[window->incomingLength] = 0;
+    window->incomingText = grown;
+
+    return 1;
+}
+
+static long ReadIncoming(X11Window* window, Atom* typeOut)
+{
+    long offset = 0;
+    long total = 0;
+    unsigned long remaining = 0;
+
+    *typeOut = None;
+
+    do
+    {
+        Atom type = None;
+        int format = 0;
+        unsigned long count = 0;
+        unsigned char* data = NULL;
+
+        if (XGetWindowProperty(window->display, window->window, window->incoming, offset,
+                READ_CHUNK_WORDS, False, AnyPropertyType, &type, &format, &count, &remaining, &data)
+            != Success)
+        {
+            return -1;
+        }
+
+        *typeOut = type;
+
+        if (data != NULL && format == 8 && count > 0 && type != window->incr)
+        {
+            if (!AppendIncoming(window, data, count))
+            {
+                XFree(data);
+                return -1;
+            }
+
+            total += (long)count;
+        }
+
+        if (data != NULL)
+        {
+            XFree(data);
+        }
+
+        if (format != 8 || type == window->incr)
+        {
+            break;
+        }
+
+        offset += (long)(count / 4);
+    }
+    while (remaining > 0);
+
+    XDeleteProperty(window->display, window->window, window->incoming);
+    XFlush(window->display);
+
+    return total;
+}
+
+static int ReadSelection(X11Window* window, XSelectionEvent* selection)
 {
     if (selection->property == None)
     {
-        return;
+        return 0;
     }
 
     Atom type = None;
-    int format = 0;
-    unsigned long count = 0;
-    unsigned long remaining = 0;
-    unsigned char* data = NULL;
 
-    if (XGetWindowProperty(window->display, window->window, window->incoming, 0,
-            PROPERTY_MAX_WORDS, True, AnyPropertyType, &type, &format, &count, &remaining, &data)
-        != Success)
+    if (ReadIncoming(window, &type) < 0)
     {
-        return;
+        return 0;
     }
 
-    if (data == NULL)
+    if (type == window->incr)
     {
-        return;
+        ForgetIncoming(window);
+        return 1;
     }
 
-    if (format == 8 && count > 0)
-    {
-        window->incomingText = malloc(count + 1);
+    return 0;
+}
 
-        if (window->incomingText != NULL)
+static Bool IsIncomingChunk(Display* display, XEvent* event, XPointer argument)
+{
+    X11Window* window = (X11Window*)argument;
+
+    (void)display;
+
+    return event->type == PropertyNotify && event->xproperty.window == window->window
+        && event->xproperty.atom == window->incoming && event->xproperty.state == PropertyNewValue;
+}
+
+static void EndTransfer(X11Window* window, OutgoingTransfer* transfer);
+
+static OutgoingTransfer* FreeTransfer(X11Window* window, Window requestor, Atom property)
+{
+    OutgoingTransfer* slot = NULL;
+
+    for (int i = 0; i < TRANSFER_COUNT; i++)
+    {
+        OutgoingTransfer* transfer = &window->transfers[i];
+
+        if (transfer->data != NULL && transfer->requestor == requestor && transfer->property == property)
         {
-            memcpy(window->incomingText, data, count);
-            window->incomingText[count] = 0;
+            EndTransfer(window, transfer);
+            return transfer;
+        }
+
+        if (transfer->data == NULL && slot == NULL)
+        {
+            slot = transfer;
         }
     }
 
-    XFree(data);
+    if (slot == NULL)
+    {
+        slot = &window->transfers[0];
+        EndTransfer(window, slot);
+    }
+
+    return slot;
+}
+
+static int StartTransfer(X11Window* window, XSelectionRequestEvent* request, Atom property)
+{
+    OutgoingTransfer* transfer = FreeTransfer(window, request->requestor, property);
+    size_t length = strlen(window->clipboardText);
+
+    transfer->data = malloc(length);
+
+    if (transfer->data == NULL)
+    {
+        return 0;
+    }
+
+    memcpy(transfer->data, window->clipboardText, length);
+    transfer->length = length;
+    transfer->offset = 0;
+    transfer->requestor = request->requestor;
+    transfer->property = property;
+    transfer->target = request->target;
+
+    long announced = (long)length;
+
+    XSelectInput(window->display, request->requestor, PropertyChangeMask);
+    XChangeProperty(window->display, request->requestor, property, window->incr, 32,
+        PropModeReplace, (unsigned char*)&announced, 1);
+
+    return 1;
+}
+
+static void EndTransfer(X11Window* window, OutgoingTransfer* transfer)
+{
+    if (transfer->data == NULL)
+    {
+        return;
+    }
+
+    free(transfer->data);
+    transfer->data = NULL;
+
+    XSelectInput(window->display, transfer->requestor, NoEventMask);
+}
+
+static void ContinueTransfer(X11Window* window, XPropertyEvent* event)
+{
+    if (event->state != PropertyDelete)
+    {
+        return;
+    }
+
+    for (int i = 0; i < TRANSFER_COUNT; i++)
+    {
+        OutgoingTransfer* transfer = &window->transfers[i];
+
+        if (transfer->data == NULL || transfer->requestor != event->window
+            || transfer->property != event->atom)
+        {
+            continue;
+        }
+
+        size_t left = transfer->length - transfer->offset;
+        size_t chunk = left < INCR_CHUNK_BYTES ? left : INCR_CHUNK_BYTES;
+
+        XChangeProperty(window->display, transfer->requestor, transfer->property, transfer->target, 8,
+            PropModeReplace, (unsigned char*)transfer->data + transfer->offset, (int)chunk);
+
+        transfer->offset += chunk;
+
+        if (chunk == 0)
+        {
+            EndTransfer(window, transfer);
+        }
+
+        XFlush(window->display);
+
+        return;
+    }
 }
 
 static void AnswerSelection(X11Window* window, XSelectionRequestEvent* request)
@@ -729,11 +938,22 @@ static void AnswerSelection(X11Window* window, XSelectionRequestEvent* request)
         else if (request->target == window->utf8 || request->target == XA_STRING
             || request->target == window->text)
         {
-            XChangeProperty(window->display, request->requestor, property, request->target, 8,
-                PropModeReplace, (unsigned char*)window->clipboardText,
-                (int)strlen(window->clipboardText));
+            size_t length = strlen(window->clipboardText);
 
-            answer.property = property;
+            if (length > INCR_CHUNK_BYTES)
+            {
+                if (StartTransfer(window, request, property))
+                {
+                    answer.property = property;
+                }
+            }
+            else
+            {
+                XChangeProperty(window->display, request->requestor, property, request->target, 8,
+                    PropModeReplace, (unsigned char*)window->clipboardText, (int)length);
+
+                answer.property = property;
+            }
         }
     }
 
@@ -766,24 +986,59 @@ static const char* X11_GetClipboardText(NativeWindow* handle)
         return window->clipboardText;
     }
 
-    free(window->incomingText);
-    window->incomingText = NULL;
+    ForgetIncoming(window);
 
     XConvertSelection(window->display, window->clipboard, window->utf8, window->incoming,
         window->window, CurrentTime);
     XFlush(window->display);
 
     long long deadline = NT_Now() + CLIPBOARD_TIMEOUT_MS;
+    int incremental = 0;
 
     while (NT_Now() < deadline)
     {
         XEvent event;
 
-        if (XCheckIfEvent(window->display, &event, IsClipboardNotify, (XPointer)window))
+        if (!incremental && XCheckIfEvent(window->display, &event, IsClipboardNotify, (XPointer)window))
         {
-            ReadSelection(window, &event.xselection);
+            if (!ReadSelection(window, &event.xselection))
+            {
+                return window->incomingText;
+            }
 
-            return window->incomingText;
+            incremental = 1;
+            deadline = NT_Now() + CLIPBOARD_TIMEOUT_MS;
+            continue;
+        }
+
+        if (incremental && XCheckIfEvent(window->display, &event, IsIncomingChunk, (XPointer)window))
+        {
+            Atom type = None;
+            long read = ReadIncoming(window, &type);
+
+            if (read < 0)
+            {
+                ForgetIncoming(window);
+                return NULL;
+            }
+
+            if (type == None)
+            {
+                continue;
+            }
+
+            if (read == 0)
+            {
+                if (window->incomingText == NULL)
+                {
+                    AppendIncoming(window, (const unsigned char*)"", 0);
+                }
+
+                return window->incomingText;
+            }
+
+            deadline = NT_Now() + CLIPBOARD_TIMEOUT_MS;
+            continue;
         }
 
         if (XCheckTypedWindowEvent(window->display, window->window, SelectionRequest, &event))
@@ -800,6 +1055,8 @@ static const char* X11_GetClipboardText(NativeWindow* handle)
 
         poll(&waiting, 1, 10);
     }
+
+    ForgetIncoming(window);
 
     return NULL;
 }
@@ -1301,6 +1558,10 @@ static void Dispatch(X11Window* window, XEvent* event)
             {
                 window->dirty = 1;
             }
+            else if (event->xproperty.window != window->window)
+            {
+                ContinueTransfer(window, &event->xproperty);
+            }
             break;
 
         case MotionNotify:
@@ -1570,6 +1831,11 @@ static void X11_Destroy(NativeWindow* handle)
     free(window->clipboardText);
     free(window->incomingText);
     free(window->dragPaths);
+
+    for (int i = 0; i < TRANSFER_COUNT; i++)
+    {
+        free(window->transfers[i].data);
+    }
 
     XCloseDisplay(window->display);
 
