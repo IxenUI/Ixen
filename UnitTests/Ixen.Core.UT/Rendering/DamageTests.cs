@@ -173,6 +173,104 @@ namespace Ixen.Core.UT.Rendering
             }
         }
 
+        private static bool InsidePainted(IxenSurface surface, int x, int y)
+        {
+            for (int index = 0; index < surface.PaintedCount; index++)
+            {
+                surface.PaintedRect(index, out int left, out int top, out int right, out int bottom);
+
+                if (x >= left && x < right && y >= top && y < bottom)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static void AssertEveryTouchedPixelIsReported(IxenSurface surface, SKBitmap bitmap)
+        {
+            int touched = 0;
+
+            for (int y = 0; y < bitmap.Height; y++)
+            {
+                for (int x = 0; x < bitmap.Width; x++)
+                {
+                    if (bitmap.GetPixel(x, y) == Scribble)
+                    {
+                        continue;
+                    }
+
+                    touched++;
+
+                    Assert.IsTrue(InsidePainted(surface, x, y),
+                        $"the pixel {x},{y} was repainted outside every rectangle the surface reported - "
+                        + "a host copying only those would show a stale pixel there");
+                }
+            }
+
+            Assert.IsTrue(touched > 0, "the frame repainted something");
+        }
+
+        [TestMethod]
+        public void TheRectanglesReportedCoverEveryPixelTheFrameTouched()
+        {
+            _canvas.Clear(Scribble);
+
+            _surface.InvalidateVisual(_near);
+            _surface.InvalidateVisual(_far);
+            Frame();
+
+            Assert.AreEqual(2, _surface.PaintedCount, "two distant boxes, two rectangles");
+            AssertEveryTouchedPixelIsReported(_surface, _bitmap);
+        }
+
+        [TestMethod]
+        public void AndAtAFractionalScaleToo()
+        {
+            const float SCALE = 1.75f;
+            int width = (int)(WIDTH * SCALE);
+            int height = (int)(HEIGHT * SCALE);
+
+            using (var big = new SKBitmap(width, height))
+            using (var canvas = new SKCanvas(big))
+            {
+                _near.Styles.Left.Value = 20.3f;
+                _near.Styles.Top.Value = 20.6f;
+
+                _surface.Scale = SCALE;
+                _surface.ComputeLayout(width, height);
+                _surface.Render(canvas);
+
+                canvas.Clear(Scribble);
+
+                _surface.InvalidateVisual(_near);
+                _surface.InvalidateVisual(_far);
+                _surface.ComputeLayout(width, height);
+                _surface.Render(canvas);
+
+                Assert.AreEqual(2, _surface.PaintedCount);
+                AssertEveryTouchedPixelIsReported(_surface, big);
+            }
+        }
+
+        [TestMethod]
+        public void AFrameThatPaintsNothingReportsNothingAndAWholeOneReportsTheWhole()
+        {
+            Frame();
+
+            Assert.AreEqual(0, _surface.PaintedCount);
+
+            using (var fresh = new SKBitmap(WIDTH, HEIGHT))
+            using (var canvas = new SKCanvas(fresh))
+            {
+                _surface.ComputeLayout(WIDTH, HEIGHT);
+                _surface.Render(canvas);
+
+                Assert.AreEqual(IxenSurface.PAINTED_WHOLE, _surface.PaintedCount);
+            }
+        }
+
         [TestMethod]
         public void ManyScatteredRepaintsStillCoverEveryOne()
         {

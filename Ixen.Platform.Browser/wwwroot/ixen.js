@@ -4,6 +4,7 @@ let editor = null;
 let exports = null;
 let image = null;
 let bytes = null;
+let stale = true;
 let pending = false;
 let presented = false;
 let touches = 0;
@@ -416,9 +417,23 @@ function frame(time) {
     if (canvas.width !== width || canvas.height !== height) {
         canvas.width = width;
         canvas.height = height;
+        stale = true;
     }
 
     exports.OnFrame(time, width, height, ratio);
+}
+
+export function presentRows(view, width, height, left, top, right, bottom) {
+    if (stale || image === null || image.width !== width || image.height !== height) {
+        return false;
+    }
+
+    const stride = width * 4;
+
+    view.copyTo(bytes.subarray(top * stride, bottom * stride));
+    context.putImageData(image, 0, 0, left, top, right - left, bottom - top);
+
+    return true;
 }
 
 export function present(view, width, height) {
@@ -427,6 +442,7 @@ export function present(view, width, height) {
         bytes = new Uint8Array(image.data.buffer);
     }
 
+    stale = false;
     view.copyTo(bytes);
     context.putImageData(image, 0, 0);
 

@@ -2244,6 +2244,7 @@ namespace Ixen.Core
 
             if (PreservesFrame && _damage.IsEmpty && ReferenceEquals(canvas, _lastCanvas))
             {
+                PaintedCount = 0;
                 _rendererContext.EndFrame();
 
                 return;
@@ -2255,7 +2256,14 @@ namespace Ixen.Core
 
             if (clipped)
             {
-                _rendererContext.PushDamageClip(_damage, DAMAGE_PAD / Math.Min(1f, _scale));
+                float pad = DAMAGE_PAD / Math.Min(1f, _scale);
+
+                _rendererContext.PushDamageClip(_damage, pad);
+                RecordPainted(pad);
+            }
+            else
+            {
+                PaintedCount = PAINTED_WHOLE;
             }
 
             _rendererContext.Clear(_clearColor);
@@ -2279,6 +2287,37 @@ namespace Ixen.Core
             _damage.Reset();
 
             _rendererContext.EndFrame();
+        }
+
+        internal const int PAINTED_WHOLE = -1;
+
+        private readonly int[] _painted = new int[DamageRegion.MAX_RECTS * 4];
+
+        internal int PaintedCount { get; private set; } = PAINTED_WHOLE;
+
+        internal void PaintedRect(int index, out int left, out int top, out int right, out int bottom)
+        {
+            left = _painted[index * 4];
+            top = _painted[index * 4 + 1];
+            right = _painted[index * 4 + 2];
+            bottom = _painted[index * 4 + 3];
+        }
+
+        private void RecordPainted(float pad)
+        {
+            int count = _damage.Count;
+
+            for (int index = 0; index < count; index++)
+            {
+                _damage.RectAt(index, out float left, out float top, out float right, out float bottom);
+
+                _painted[index * 4] = (int)Math.Floor(Math.Floor(left - pad) * _scale) - 1;
+                _painted[index * 4 + 1] = (int)Math.Floor(Math.Floor(top - pad) * _scale) - 1;
+                _painted[index * 4 + 2] = (int)Math.Ceiling(Math.Ceiling(right + pad) * _scale) + 1;
+                _painted[index * 4 + 3] = (int)Math.Ceiling(Math.Ceiling(bottom + pad) * _scale) + 1;
+            }
+
+            PaintedCount = count;
         }
 
         internal VisualElement DragGhost => _pointerDispatcher.DragGhost;

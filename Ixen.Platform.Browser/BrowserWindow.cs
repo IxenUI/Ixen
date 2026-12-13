@@ -37,6 +37,9 @@ namespace Ixen.Platform.Browser
 
         private readonly BrowserAccessibility _accessibility;
         private bool _accessibilityUrgent = true;
+        private int _wholePresents;
+        private int _partialPresents;
+        private long _partialPixels;
         private long _accessibilityAt;
         private IDisposable _accessibilityLater;
         private IntPtr _pixels;
@@ -273,7 +276,16 @@ namespace Ixen.Platform.Browser
             => "online=" + (_ixenSurface.Connectivity.IsOnline ? "1" : "0")
                 + ";reducedMotion=" + (_ixenSurface.ReducedMotion ? "1" : "0")
                 + ";highContrast=" + (_ixenSurface.HighContrast ? "1" : "0")
-                + ";palette=" + (_ixenSurface.SystemColors == null ? "-" : _ixenSurface.SystemColors.Surface);
+                + ";palette=" + (_ixenSurface.SystemColors == null ? "-" : _ixenSurface.SystemColors.Surface)
+                + ";whole=" + _wholePresents
+                + ";partial=" + _partialPresents
+                + ";partialPixels=" + _partialPixels;
+
+        internal void RepaintWhole()
+        {
+            _ixenSurface.InvalidateVisual();
+            BrowserInterop.RequestFrame();
+        }
 
         internal void Accessible(int id, int kind)
         {
@@ -318,9 +330,14 @@ namespace Ixen.Platform.Browser
             {
                 _host.Paint(surface.Canvas, width, height);
 
-                var pixels = new Span<byte>((void*)_pixelBuffer.Ptr, _pixelBuffer.RowBytes * height);
+                if (!PresentPainted(width, height))
+                {
+                    var pixels = new Span<byte>((void*)_pixelBuffer.Ptr, _pixelBuffer.RowBytes * height);
 
-                BrowserInterop.Present(pixels, width, height);
+                    BrowserInterop.Present(pixels, width, height);
+                    _wholePresents++;
+                }
+
                 SyncAccessibility();
                 SyncTextInput();
             }
@@ -329,6 +346,49 @@ namespace Ixen.Platform.Browser
             {
                 BrowserInterop.RequestFrame();
             }
+        }
+
+        private unsafe bool PresentPainted(int width, int height)
+        {
+            int count = _ixenSurface.PaintedCount;
+
+            if (count < 0)
+            {
+                return false;
+            }
+
+            int stride = _pixelBuffer.RowBytes;
+
+            for (int index = 0; index < count; index++)
+            {
+                _ixenSurface.PaintedRect(index, out int left, out int top, out int right, out int bottom);
+
+                left = Math.Max(0, left);
+                top = Math.Max(0, top);
+                right = Math.Min(width, right);
+                bottom = Math.Min(height, bottom);
+
+                if (right <= left || bottom <= top)
+                {
+                    continue;
+                }
+
+                var rows = new Span<byte>((byte*)_pixelBuffer.Ptr + (long)top * stride, (bottom - top) * stride);
+
+                if (!BrowserInterop.PresentRows(rows, width, height, left, top, right, bottom))
+                {
+                    return false;
+                }
+
+                _partialPixels += (long)(right - left) * (bottom - top);
+            }
+
+            if (count > 0)
+            {
+                _partialPresents++;
+            }
+
+            return true;
         }
 
         private SKSurface Surface(int width, int height)

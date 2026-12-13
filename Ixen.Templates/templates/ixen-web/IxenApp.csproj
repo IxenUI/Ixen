@@ -5,6 +5,7 @@
 		<TargetFramework>net10.0</TargetFramework>
 		<WasmBuildNative>true</WasmBuildNative>
 		<CompressionEnabled Condition="'$(Configuration)' == 'Debug'">false</CompressionEnabled>
+		<RunAOTCompilation Condition="'$(Configuration)' == 'Release'">true</RunAOTCompilation>
 	</PropertyGroup>
 
 	<ItemGroup>

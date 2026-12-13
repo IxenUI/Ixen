@@ -53,6 +53,9 @@ namespace Ixen.Platform.Browser
         internal static string Describe() => BrowserWindow.Current?.Describe();
 
         [JSExport]
+        internal static void RepaintWhole() => BrowserWindow.Current?.RepaintWhole();
+
+        [JSExport]
         internal static bool IsTextActive() => BrowserWindow.Current != null && BrowserWindow.Current.IsTextActive;
     }
 }

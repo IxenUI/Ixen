@@ -30,6 +30,10 @@ namespace Ixen.Platform.Browser
         [JSImport("present", MODULE)]
         internal static partial void Present([JSMarshalAs<JSType.MemoryView>] Span<byte> pixels, int width, int height);
 
+        [JSImport("presentRows", MODULE)]
+        internal static partial bool PresentRows([JSMarshalAs<JSType.MemoryView>] Span<byte> rows, int width, int height,
+            int left, int top, int right, int bottom);
+
         [JSImport("setTitle", MODULE)]
         internal static partial void SetTitle(string title);
 
