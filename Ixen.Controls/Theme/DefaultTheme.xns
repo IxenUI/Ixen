@@ -767,6 +767,8 @@ $control_focus_soft:   #EEF1FE
     font-size: 13px
     font-weight: bold
     text-align: center middle
+    corner-radius: 4px
+    cursor: hand
 }
 
 #DatePickerPrevious {
@@ -823,6 +825,46 @@ $control_focus_soft:   #EEF1FE
 
 #DatePickerDay:outside {
     color: $control_line_off
+}
+
+#DatePickerTitle:hover {
+    background: $control_surface_over
+}
+
+#DatePickerPicks {
+    width: 1*
+    height: ?
+    row-template: 1* 1* 1* 1*
+}
+
+#DatePickerPick {
+    width: 1*
+    height: 48px
+    color: $control_text
+    font-size: 12px
+    text-align: center middle
+    corner-radius: 4px
+    cursor: hand
+    transition: background 100ms ease-out
+}
+
+#DatePickerPick:hover {
+    background: $control_surface_over
+}
+
+#DatePickerPick:outside,
+#DatePickerPick:disabled {
+    color: $control_line_off
+}
+
+#DatePickerPick:today,
+#DatePickerPick:highlighted {
+    border: $control_focus 1px inner
+}
+
+#DatePickerPick:selected {
+    background: $control_focus
+    color: #FFFFFF
 }
 
 #Toast {

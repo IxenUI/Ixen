@@ -424,6 +424,7 @@ namespace Ixen.Controls.UT
                 "TreeRow:selected #FFFFFF",
                 "DataGridRow:selected #FFFFFF",
                 "DatePickerDay:selected #FFFFFF",
+                "DatePickerPick:selected #FFFFFF",
                 "DragGhostBadge #FFFFFF",
                 "MenuPanel #30000000",
                 "PopupPanel #38000000",
