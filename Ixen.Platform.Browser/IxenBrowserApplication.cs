@@ -1,0 +1,39 @@
+using Ixen.Core;
+using System;
+using System.Runtime.InteropServices.JavaScript;
+using System.Threading.Tasks;
+
+namespace Ixen.Platform.Browser
+{
+    public static class IxenBrowserApplication
+    {
+        private const string SCRIPT = "_content/Ixen.Platform.Browser/ixen.js";
+
+        public static async Task<IxenHost> Run(IxenSurface surface, string canvasId = "ixen")
+        {
+            if (surface == null)
+            {
+                throw new ArgumentNullException(nameof(surface));
+            }
+
+            if (BrowserWindow.Current != null)
+            {
+                throw new InvalidOperationException("An Ixen surface is already running in this page.");
+            }
+
+            var baseAddress = new Uri(JSHost.GlobalThis.GetPropertyAsJSObject("document").GetPropertyAsString("baseURI"));
+
+            await JSHost.ImportAsync(BrowserInterop.MODULE, new Uri(baseAddress, SCRIPT).ToString());
+
+            BrowserFonts.RegisterDefault();
+
+            var window = new BrowserWindow(surface, baseAddress);
+
+            BrowserWindow.Current = window;
+
+            await BrowserInterop.Attach(canvasId);
+
+            return window.Host;
+        }
+    }
+}

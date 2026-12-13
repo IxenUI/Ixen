@@ -32,11 +32,8 @@ namespace Ixen.Core.Rendering
             }
 
             SKTypeface typeface = Fonts.Find(spec.Family, spec.Weight, spec.Italic)
-                ?? SKTypeface.FromFamilyName(
-                FamilyOf(spec),
-                (SKFontStyleWeight)spec.Weight,
-                SKFontStyleWidth.Normal,
-                spec.Italic ? SKFontStyleSlant.Italic : SKFontStyleSlant.Upright)
+                ?? SystemFace(spec)
+                ?? Fonts.FindDefault(spec.Weight, spec.Italic)
                 ?? SKTypeface.Default;
 
             font = Shape(new SKFont(typeface, spec.Size), smooth, spec.Linear);
@@ -51,6 +48,34 @@ namespace Ixen.Core.Rendering
             _faces.Clear();
             _fallbacks.Clear();
             _covers.Clear();
+        }
+
+        private static SKTypeface SystemFace(FontSpec spec)
+        {
+            SKTypeface chosen = Fonts.FindChosenDefault(spec.Weight, spec.Italic);
+
+            if (chosen != null && string.IsNullOrWhiteSpace(spec.Family))
+            {
+                return chosen;
+            }
+
+            if (!Fonts.HasSystemFonts)
+            {
+                return chosen;
+            }
+
+            SKTypeface face = SKTypeface.FromFamilyName(
+                FamilyOf(spec),
+                (SKFontStyleWeight)spec.Weight,
+                SKFontStyleWidth.Normal,
+                spec.Italic ? SKFontStyleSlant.Italic : SKFontStyleSlant.Upright);
+
+            if (chosen != null && (face == null || !string.Equals(face.FamilyName, spec.Family.Trim(), StringComparison.OrdinalIgnoreCase)))
+            {
+                return chosen;
+            }
+
+            return face;
         }
 
         private static string FamilyOf(FontSpec spec)
@@ -344,7 +369,7 @@ namespace Ixen.Core.Rendering
                 SKFontStyleWidth.Normal,
                 spec.Italic ? SKFontStyleSlant.Italic : SKFontStyleSlant.Upright,
                 null,
-                codepoint);
+                codepoint) ?? Fonts.Covering(codepoint, spec.Weight, spec.Italic);
 
             _faces[key] = face;
 

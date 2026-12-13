@@ -185,6 +185,31 @@ namespace Ixen.Core.UT.Rendering
         }
 
         [TestMethod]
+        public void TheChosenDefaultReplacesAFamilyNobodyHasAndAnUnstatedOne()
+        {
+            Witness witness = Find();
+            string alias = Alias();
+            Fonts.Register(witness.Regular, alias);
+            string installed = SKTypeface.Default.FamilyName;
+            float installedWidth = WidthOf(installed);
+
+            try
+            {
+                Fonts.DefaultFamily = alias;
+
+                Assert.AreEqual(witness.RegularWidth, WidthOf("IxenTestFace-nobody-has-this"), 0.01f);
+                Assert.AreEqual(witness.RegularWidth, WidthOf(null), 0.01f);
+                Assert.AreEqual(installedWidth, WidthOf(installed), 0.01f);
+            }
+            finally
+            {
+                Fonts.DefaultFamily = null;
+            }
+
+            Assert.AreEqual(installedWidth, WidthOf("IxenTestFace-nobody-has-this"), 0.01f);
+        }
+
+        [TestMethod]
         public void BytesThatAreNoFontAreRefused()
         {
             Assert.Throws<ArgumentException>(() => Fonts.Register(new byte[] { 1, 2, 3, 4 }, Alias()));

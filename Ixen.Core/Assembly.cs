@@ -8,6 +8,7 @@
 [assembly: InternalsVisibleTo("Ixen.LanguageServer")]
 [assembly: InternalsVisibleTo("Ixen.LanguageServer.UT")]
 [assembly: InternalsVisibleTo("Ixen.Platform")]
+[assembly: InternalsVisibleTo("Ixen.Platform.Browser")]
 [assembly: InternalsVisibleTo("Ixen.Platform.Mac")]
 [assembly: InternalsVisibleTo("Ixen.Platform.Linux")]
 [assembly: InternalsVisibleTo("Ixen.Platform.Windows")]

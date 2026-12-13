@@ -58,6 +58,87 @@ namespace Ixen.Core.Visual
             return Register(File.ReadAllBytes(path), family);
         }
 
+        private static string _defaultFamily;
+        private static int _systemFamilies = -1;
+
+        public static string DefaultFamily
+        {
+            get => _defaultFamily;
+            set
+            {
+                lock (_lock)
+                {
+                    _defaultFamily = string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+                    FontCache.Clear();
+                }
+            }
+        }
+
+        internal static bool HasSystemFonts
+        {
+            get
+            {
+                if (_systemFamilies < 0)
+                {
+                    _systemFamilies = SKFontManager.Default.FontFamilyCount;
+                }
+
+                return _systemFamilies > 0;
+            }
+        }
+
+        internal static SKTypeface FindChosenDefault(int weight, bool italic) => Find(_defaultFamily, weight, italic);
+
+        internal static SKTypeface FindDefault(int weight, bool italic)
+        {
+            string family;
+
+            lock (_lock)
+            {
+                family = _defaultFamily;
+
+                if (family == null)
+                {
+                    foreach (string registered in _families.Keys)
+                    {
+                        family = registered;
+                        break;
+                    }
+                }
+            }
+
+            return Find(family, weight, italic);
+        }
+
+        internal static SKTypeface Covering(int codepoint, int weight, bool italic)
+        {
+            lock (_lock)
+            {
+                SKTypeface best = null;
+
+                foreach (List<SKTypeface> faces in _families.Values)
+                {
+                    foreach (SKTypeface face in faces)
+                    {
+                        if (best != null && !Better(face, best, weight, italic))
+                        {
+                            continue;
+                        }
+
+                        using (var font = new SKFont(face))
+                        {
+                            if (font.ContainsGlyph(codepoint))
+                            {
+                                best = face;
+                            }
+                        }
+                    }
+                }
+
+                return best;
+            }
+        }
+
         public static bool IsRegistered(string family)
         {
             if (string.IsNullOrWhiteSpace(family))
