@@ -4,7 +4,8 @@ param(
     [switch] $Rebuild,
     [switch] $SkipFigures,
     [switch] $SkipDemo,
-    [switch] $SkipHostFrame
+    [switch] $SkipHostFrame,
+    [switch] $SkipBrowser
 )
 
 $ErrorActionPreference = 'Continue'
@@ -646,6 +647,115 @@ else
         Remove-Item $shot -ErrorAction SilentlyContinue
         Remove-Item $said -ErrorAction SilentlyContinue
     }
+}
+
+$browserHead = Join-Path $workspace 'Demo App\Ixen.DemoApp.Browser\Ixen.DemoApp.Browser.csproj'
+$browserBuilt = $false
+
+if ($SkipBrowser)
+{
+    Record 'SKIP' 'browser head, warning-free' 'asked to skip'
+}
+elseif (-not (Test-Path $browserHead))
+{
+    Record 'SKIP' 'browser head, warning-free' 'Demo App is not beside Framework'
+}
+elseif (@(& dotnet workload list 2>&1 | Where-Object { $_ -match '^\s*wasm-tools' }).Count -eq 0)
+{
+    Record 'SKIP' 'browser head, warning-free' 'no wasm-tools workload (dotnet workload install wasm-tools)'
+}
+else
+{
+    $out = @(& dotnet build $browserHead -c $Configuration --nologo -warnaserror 2>&1)
+    $code = $LASTEXITCODE
+
+    if ($code -eq 0)
+    {
+        $browserBuilt = $true
+        Record 'OK' 'browser head, warning-free' 'the browser host and the demo relinked to WebAssembly'
+    }
+    else
+    {
+        Show @($out | Where-Object { $_ -match ': (error|warning) ' } | Sort-Object -Unique) 8
+        Record 'FAIL' 'browser head, warning-free' ('exit ' + $code)
+    }
+}
+
+$driver = Join-Path $workspace 'Misc\web\drive.mjs'
+$edgeKey = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\msedge.exe'
+
+if ($SkipBrowser)
+{
+    Record 'SKIP' 'browser driver' 'asked to skip'
+}
+elseif (-not $browserBuilt)
+{
+    Record 'SKIP' 'browser driver' 'the browser head was not built'
+}
+elseif (-not (Test-Path $driver))
+{
+    Record 'SKIP' 'browser driver' 'Misc\web\drive.mjs is not beside Framework'
+}
+elseif ($null -eq (Get-Command node -ErrorAction SilentlyContinue))
+{
+    Record 'SKIP' 'browser driver' 'node is not on PATH'
+}
+elseif (-not (Test-Path $edgeKey))
+{
+    Record 'SKIP' 'browser driver' 'Microsoft Edge is not installed'
+}
+else
+{
+    $serverLog = Join-Path ([System.IO.Path]::GetTempPath()) 'ixen-verify-browser.log'
+    $serverErr = $serverLog + '.err'
+    $driveOut = Join-Path ([System.IO.Path]::GetTempPath()) 'ixen-verify-drive'
+
+    Remove-Item $serverLog, $serverErr -ErrorAction SilentlyContinue
+
+    $server = Start-Process -FilePath 'dotnet' -ArgumentList 'run', '--project', ('"' + $browserHead + '"'), '-c', $Configuration, '--no-build' -RedirectStandardOutput $serverLog -RedirectStandardError $serverErr -PassThru -WindowStyle Hidden
+    $url = $null
+
+    for ($i = 0; $i -lt 180 -and $null -eq $url -and -not $server.HasExited; $i++)
+    {
+        Start-Sleep -Seconds 1
+
+        $hit = @(Select-String -Path $serverLog -Pattern 'App url: (http://\S+)' -ErrorAction SilentlyContinue)
+
+        if ($hit.Count -gt 0)
+        {
+            $url = $hit[0].Matches[0].Groups[1].Value
+        }
+    }
+
+    if ($null -eq $url)
+    {
+        Show @(Get-Content $serverLog, $serverErr -ErrorAction SilentlyContinue | Select-Object -Last 6) 6
+        Record 'FAIL' 'browser driver' 'the development server gave no address'
+    }
+    else
+    {
+        $out = @(& node $driver $url $driveOut 2>&1)
+        $code = $LASTEXITCODE
+        $checks = @($out | Where-Object { $_ -match '^(ok|FAIL) ' })
+        $failures = @($checks | Where-Object { $_ -match '^FAIL ' })
+
+        if ($code -eq 0 -and $checks.Count -gt 0 -and $failures.Count -eq 0)
+        {
+            Record 'OK' 'browser driver' ('{0} checks in headless Edge' -f $checks.Count)
+        }
+        else
+        {
+            Show @($failures + @($out | Select-Object -Last 3)) 10
+            Record 'FAIL' 'browser driver' ('{0} of {1} checks failed, exit {2}' -f $failures.Count, $checks.Count, $code)
+        }
+    }
+
+    if (-not $server.HasExited)
+    {
+        $null = & taskkill /T /F /PID $server.Id 2>&1
+    }
+
+    Remove-Item $serverLog, $serverErr -ErrorAction SilentlyContinue
 }
 
 Record 'SKIP' 'vs extension' 'net472 and the VSSDK, and its six MEF warnings are pre-existing'

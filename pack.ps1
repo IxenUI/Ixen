@@ -98,6 +98,7 @@ $projects = @(
     'Ixen.Platform.Mac\Ixen.Platform.Mac.csproj',
     'Ixen.Platform.Linux\Ixen.Platform.Linux.csproj',
     'Ixen.Platform.Desktop\Ixen.Platform.Desktop.csproj',
+    'Ixen.Platform.Browser\Ixen.Platform.Browser.csproj',
     'Ixen.View.Android\Ixen.View.Android.csproj',
     'Ixen.View.iOS\Ixen.View.iOS.csproj',
     'Ixen.Templates\Ixen.Templates.csproj'

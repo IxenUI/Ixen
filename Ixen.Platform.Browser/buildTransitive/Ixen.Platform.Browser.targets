@@ -1,0 +1,71 @@
+<Project>
+
+	<ItemGroup Condition="'$(OutputType)' == 'Exe'">
+		<AssemblyAttribute Include="System.Runtime.Versioning.SupportedOSPlatformAttribute">
+			<_Parameter1>browser</_Parameter1>
+		</AssemblyAttribute>	</ItemGroup>
+
+	<Target Name="IxenServeContent"
+			AfterTargets="ResolveProjectStaticWebAssets"
+			DependsOnTargets="$(_TargetsThatPrepareProjectReferences);_GetProjectReferenceTargetFrameworkProperties;_GetCopyToOutputDirectoryItemsFromTransitiveProjectReferences"
+			Condition="'$(IxenServeContent)' != 'false' and '$(OutputType)' == 'Exe'">
+
+		<ItemGroup>
+			<_IxenCopied Include="@(_CopyToOutputDirectoryTransitiveItems)"
+						 Condition="'%(_CopyToOutputDirectoryTransitiveItems.TargetPath)' != ''
+							and !$([System.String]::Copy('%(_CopyToOutputDirectoryTransitiveItems.TargetPath)').StartsWith('runtimes'))
+							and '%(_CopyToOutputDirectoryTransitiveItems.Extension)' != '.dll'
+							and '%(_CopyToOutputDirectoryTransitiveItems.Extension)' != '.pdb'
+							and '%(_CopyToOutputDirectoryTransitiveItems.Extension)' != '.so'
+							and '%(_CopyToOutputDirectoryTransitiveItems.Extension)' != '.dylib'
+							and $([System.String]::Copy('%(_CopyToOutputDirectoryTransitiveItems.FullPath)').Replace('/', '\').EndsWith($([System.String]::Copy('%(_CopyToOutputDirectoryTransitiveItems.TargetPath)').Replace('/', '\')), System.StringComparison.OrdinalIgnoreCase))" />
+
+			<_IxenOwnCandidate Include="@(Content)" Condition="'%(Content.CopyToOutputDirectory)' != '' and '%(Content.CopyToOutputDirectory)' != 'Never'" />
+			<_IxenOwnCandidate Include="@(None)" Condition="'%(None.CopyToOutputDirectory)' != '' and '%(None.CopyToOutputDirectory)' != 'Never'" />
+
+			<_IxenOwn Include="@(_IxenOwnCandidate)"
+					  Condition="'%(_IxenOwnCandidate.Link)' == ''
+						and '%(_IxenOwnCandidate.Filename)%(_IxenOwnCandidate.Extension)' != 'launchSettings.json'
+						and !$([System.String]::Copy('%(_IxenOwnCandidate.Identity)').Replace('/', '\').StartsWith('wwwroot\'))
+						and !$([System.IO.Path]::IsPathRooted('%(_IxenOwnCandidate.Identity)'))" />
+		</ItemGroup>
+
+		<RemoveDuplicates Inputs="@(_IxenOwn)">
+			<Output TaskParameter="Filtered" ItemName="_IxenOwnUnique" />
+		</RemoveDuplicates>
+
+		<ItemGroup>
+			<_IxenOwn Remove="@(_IxenOwn)" />
+			<_IxenOwn Include="@(_IxenOwnUnique)" />
+			<_IxenOwn>
+				<TargetPath>%(Identity)</TargetPath>
+			</_IxenOwn>
+
+			<_IxenCopied Include="@(_IxenOwn->'%(FullPath)')" />
+
+			<_IxenServed Include="@(_IxenCopied)"
+						 RelativePath="$([System.String]::Copy('%(_IxenCopied.TargetPath)').Replace('\', '/'))"
+						 ContentRoot="$([System.String]::Copy('%(_IxenCopied.FullPath)').Substring(0, $([MSBuild]::Subtract($([System.String]::Copy('%(_IxenCopied.FullPath)').Length), $([System.String]::Copy('%(_IxenCopied.TargetPath)').Length)))))" />
+		</ItemGroup>
+
+		<DefineStaticWebAssets
+			Condition="'@(_IxenServed)' != ''"
+			CandidateAssets="@(_IxenServed)"
+			SourceType="Discovered"
+			SourceId="$(PackageId)"
+			ContentRoot="$(MSBuildProjectDirectory)"
+			BasePath="$(StaticWebAssetBasePath)"
+			AssetMergeSource="$(StaticWebAssetMergeTarget)">
+			<Output TaskParameter="Assets" ItemName="StaticWebAsset" />
+			<Output TaskParameter="Assets" ItemName="_IxenStaticWebAsset" />
+		</DefineStaticWebAssets>
+
+		<DefineStaticWebAssetEndpoints
+			Condition="'@(_IxenStaticWebAsset)' != ''"
+			CandidateAssets="@(_IxenStaticWebAsset)"
+			ContentTypeMappings="@(StaticWebAssetContentTypeMapping)">
+			<Output TaskParameter="Endpoints" ItemName="StaticWebAssetEndpoint" />
+		</DefineStaticWebAssetEndpoints>
+	</Target>
+
+</Project>

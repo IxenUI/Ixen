@@ -18,6 +18,7 @@
 		<EmbeddedResource Include="Fonts\DejaVuSans.ttf" LogicalName="Ixen.Platform.Browser.DejaVuSans.ttf" />
 		<EmbeddedResource Include="Fonts\DejaVuSans-Bold.ttf" LogicalName="Ixen.Platform.Browser.DejaVuSans-Bold.ttf" />
 		<None Include="Fonts\DejaVu-LICENSE.txt" Pack="true" PackagePath="" />
+		<None Include="buildTransitive\Ixen.Platform.Browser.targets" Pack="true" PackagePath="buildTransitive" />
 	</ItemGroup>
 
 	<ItemGroup>

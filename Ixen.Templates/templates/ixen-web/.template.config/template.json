@@ -1,0 +1,61 @@
+{
+  "$schema": "http://json.schemastore.org/template",
+  "author": "kipy",
+  "classifications": [ "Ixen", "UI", "Web", "WebAssembly" ],
+  "identity": "Ixen.Templates.BrowserApp",
+  "name": "Ixen browser application",
+  "shortName": "ixenweb",
+  "description": "A page that runs in the browser through WebAssembly: one view in XNL, one stylesheet in XNS, and a component binding them together, drawn into a canvas.",
+  "sourceName": "IxenApp",
+  "defaultName": "IxenApp",
+  "preferNameDirectory": true,
+  "tags": {
+    "language": "C#",
+    "type": "project"
+  },
+  "forms": {
+    "spaced": {
+      "identifier": "replace",
+      "pattern": "([a-z0-9])([A-Z])",
+      "replacement": "$1 $2"
+    }
+  },
+  "symbols": {
+    "Title": {
+      "type": "derived",
+      "valueSource": "name",
+      "valueTransform": "spaced",
+      "replaces": "Ixen App",
+      "description": "The name shown in the page's title, the project name with a space before each capital."
+    },
+    "IxenVersion": {
+      "type": "parameter",
+      "datatype": "string",
+      "defaultValue": "0.1.0-alpha.3",
+      "replaces": "0.1.0-alpha.3",
+      "description": "The version of the Ixen packages to reference."
+    },
+    "HttpPort": {
+      "type": "generated",
+      "generator": "port",
+      "parameters": {
+        "low": 5000,
+        "high": 5300
+      },
+      "replaces": "5180"
+    },
+    "Framework": {
+      "type": "parameter",
+      "datatype": "choice",
+      "choices": [
+        {
+          "choice": "net10.0",
+          "description": "Target net10.0"
+        }
+      ],
+      "defaultValue": "net10.0",
+      "replaces": "net10.0",
+      "description": "The target framework for the project."
+    }
+  }
+}

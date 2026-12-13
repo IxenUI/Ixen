@@ -11,7 +11,7 @@
 		<NoWarn>$(NoWarn);NU5128</NoWarn>
 		<SuppressDependenciesWhenPacking>true</SuppressDependenciesWhenPacking>
 		<PackageId>Ixen.Templates</PackageId>
-		<Description>dotnet new templates for Ixen: a desktop application and a shared view library.</Description>
+		<Description>dotnet new templates for Ixen: a desktop application, a browser application and a shared view library.</Description>
 		<PackageTags>ixen;ui;dotnet-new;template</PackageTags>
 	</PropertyGroup>
 
