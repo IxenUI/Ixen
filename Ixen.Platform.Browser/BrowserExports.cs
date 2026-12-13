@@ -41,6 +41,18 @@ namespace Ixen.Platform.Browser
         internal static void OnAccessibleAction(int id, int kind) => BrowserWindow.Current?.Accessible(id, kind);
 
         [JSExport]
+        internal static void OnPreferences() => BrowserWindow.Current?.PreferencesChanged();
+
+        [JSExport]
+        internal static void OnNetwork() => BrowserWindow.Current?.NetworkChanged();
+
+        [JSExport]
+        internal static void OnHistory(int position, string location) => BrowserWindow.Current?.HistoryPopped(position, location);
+
+        [JSExport]
+        internal static string Describe() => BrowserWindow.Current?.Describe();
+
+        [JSExport]
         internal static bool IsTextActive() => BrowserWindow.Current != null && BrowserWindow.Current.IsTextActive;
     }
 }

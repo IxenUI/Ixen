@@ -19,6 +19,7 @@ namespace Ixen.Platform.Browser
         private readonly PixelBuffer _pixelBuffer = new();
 
         private readonly BrowserClipboard _clipboard = new();
+        private readonly BrowserNetwork _network = new();
 
         private SKSurface _surface;
         private bool _textActive;
@@ -53,6 +54,14 @@ namespace Ixen.Platform.Browser
             IxenSynchronizationContext.Install(ixenSurface);
 
             _accessibility = new BrowserAccessibility(ixenSurface);
+
+            if (_ixenSurface.Files == null)
+            {
+                _ixenSurface.Files = new BrowserFilePicker();
+            }
+
+            _ixenSurface.Network = _network;
+            BrowserPreferences.Apply(_ixenSurface);
 
             _ixenSurface.TitleChanged += OnTitleChanged;
             OnTitleChanged();
@@ -245,6 +254,26 @@ namespace Ixen.Platform.Browser
             BrowserInterop.SetTextInput(active, x, y, height, masked, multiline, label, value ?? string.Empty,
                 start, end, backward);
         }
+
+        internal void PreferencesChanged()
+        {
+            BrowserPreferences.Apply(_ixenSurface);
+            BrowserInterop.RequestFrame();
+        }
+
+        internal void NetworkChanged() => _network.Changed();
+
+        internal void HistoryPopped(int position, string location)
+        {
+            _accessibilityUrgent = true;
+            _ixenSurface.Post(() => BrowserHistory.Popped(position, location));
+        }
+
+        internal string Describe()
+            => "online=" + (_ixenSurface.Connectivity.IsOnline ? "1" : "0")
+                + ";reducedMotion=" + (_ixenSurface.ReducedMotion ? "1" : "0")
+                + ";highContrast=" + (_ixenSurface.HighContrast ? "1" : "0")
+                + ";palette=" + (_ixenSurface.SystemColors == null ? "-" : _ixenSurface.SystemColors.Surface);
 
         internal void Accessible(int id, int kind)
         {

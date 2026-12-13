@@ -1,4 +1,5 @@
 using Ixen.Core;
+using Ixen.Core.Components;
 using Ixen.Core.Input;
 using System;
 using System.Runtime.InteropServices.JavaScript;
@@ -38,6 +39,16 @@ namespace Ixen.Platform.Browser
             }
 
             return window.Host;
+        }
+
+        public static void FollowHistory(Navigator navigator)
+        {
+            if (BrowserWindow.Current == null)
+            {
+                throw new InvalidOperationException("Run the surface before following the browser history.");
+            }
+
+            BrowserHistory.Follow(navigator);
         }
     }
 }

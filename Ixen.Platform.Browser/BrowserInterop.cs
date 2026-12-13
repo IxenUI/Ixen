@@ -32,5 +32,38 @@ namespace Ixen.Platform.Browser
 
         [JSImport("setTitle", MODULE)]
         internal static partial void SetTitle(string title);
+
+        [JSImport("preferences", MODULE)]
+        internal static partial string Preferences();
+
+        [JSImport("isOnline", MODULE)]
+        internal static partial bool IsOnline();
+
+        [JSImport("watchNetwork", MODULE)]
+        internal static partial void WatchNetwork();
+
+        [JSImport("historyWrite", MODULE)]
+        internal static partial void HistoryWrite(string url, int position, bool push);
+
+        [JSImport("historyGo", MODULE)]
+        internal static partial void HistoryGo(int delta);
+
+        [JSImport("historyStart", MODULE)]
+        internal static partial string HistoryStart();
+
+        [JSImport("pickFiles", MODULE)]
+        internal static partial Task<string> PickFiles(string accept, bool multiple);
+
+        [JSImport("pickSave", MODULE)]
+        internal static partial Task<string> PickSave(string name, string accept);
+
+        [JSImport("fileSize", MODULE)]
+        internal static partial int FileSize(int id);
+
+        [JSImport("fileRead", MODULE)]
+        internal static partial void FileRead(int id, [JSMarshalAs<JSType.MemoryView>] Span<byte> target);
+
+        [JSImport("fileWrite", MODULE)]
+        internal static partial void FileWrite(int id, [JSMarshalAs<JSType.MemoryView>] Span<byte> bytes);
     }
 }

@@ -670,6 +670,211 @@ export function syncAccessibility(updates, removed, order, root, focused) {
     }
 }
 
+const PREFERENCE_QUERIES = ['(prefers-reduced-motion: reduce)', '(prefers-contrast: more)', '(forced-colors: active)'];
+const SYSTEM_COLORS = ['Canvas', 'CanvasText', 'ButtonFace', 'ButtonText', 'Highlight', 'HighlightText', 'GrayText'];
+let watchingPreferences = false;
+
+function hexOf(css) {
+    const parts = css.match(/\d+(\.\d+)?/g);
+
+    if (parts === null || parts.length < 3) {
+        return '';
+    }
+
+    return '#' + parts.slice(0, 3).map(p => Math.round(Number(p)).toString(16).padStart(2, '0')).join('').toUpperCase();
+}
+
+function systemColors() {
+    const probe = document.createElement('div');
+
+    probe.style.display = 'none';
+    document.body.appendChild(probe);
+
+    const colors = SYSTEM_COLORS.map(name => {
+        probe.style.color = name;
+        return hexOf(getComputedStyle(probe).color);
+    });
+
+    probe.remove();
+
+    return colors;
+}
+
+export function preferences() {
+    if (!watchingPreferences) {
+        watchingPreferences = true;
+
+        for (const query of PREFERENCE_QUERIES) {
+            matchMedia(query).addEventListener('change', () => exports.OnPreferences());
+        }
+    }
+
+    const flags = PREFERENCE_QUERIES.map(query => matchMedia(query).matches ? '1' : '0');
+    const colors = flags[2] === '1' ? systemColors() : [];
+
+    return flags.concat(colors).join('|');
+}
+
+export function isOnline() {
+    return navigator.onLine !== false;
+}
+
+export function watchNetwork() {
+    window.addEventListener('online', () => exports.OnNetwork());
+    window.addEventListener('offline', () => exports.OnNetwork());}
+
+function routeOfHash() {
+    const hash = location.hash;
+
+    if (!hash.startsWith('#/')) {
+        return '';
+    }
+
+    try {
+        return decodeURI(hash.slice(1));
+    } catch {
+        return hash.slice(1);
+    }
+}
+
+export function historyStart() {
+    window.addEventListener('popstate', e => {
+        const position = e.state && typeof e.state.ixen === 'number' ? e.state.ixen : -1;
+
+        exports.OnHistory(position, routeOfHash());
+    });
+
+    return routeOfHash();
+}
+
+export function historyWrite(url, position, push) {
+    const state = { ixen: position };
+
+    if (push) {
+        history.pushState(state, '', url);
+    } else {
+        history.replaceState(state, '', url);
+    }
+}
+
+export function historyGo(delta) {
+    history.go(delta);
+}
+
+const files = new Map();
+let nextFile = 1;
+
+export function pickFiles(accept, multiple) {
+    return new Promise(resolve => {
+        const input = document.createElement('input');
+
+        input.type = 'file';
+        input.multiple = multiple;
+        input.style.display = 'none';
+
+        if (accept) {
+            input.accept = accept;
+        }
+
+        let settled = false;
+        const settle = async list => {
+            if (settled) {
+                return;
+            }
+
+            settled = true;
+            input.remove();
+
+            const picked = [];
+
+            for (const file of list) {
+                const id = nextFile++;
+
+                files.set(id, { name: file.name, bytes: new Uint8Array(await file.arrayBuffer()) });
+                picked.push([id, file.name, file.size]);
+            }
+
+            resolve(JSON.stringify(picked));
+        };
+
+        input.addEventListener('change', () => settle(Array.from(input.files || [])));
+        input.addEventListener('cancel', () => settle([]));
+        document.body.appendChild(input);
+        input.click();
+    });
+}
+
+export async function pickSave(name, accept) {
+    const id = nextFile++;
+
+    if (typeof window.showSaveFilePicker === 'function') {
+        try {
+            const options = { suggestedName: name };
+
+            if (accept) {
+                options.types = [{ description: name, accept: { 'application/octet-stream': accept.split(',') } }];
+            }
+
+            const handle = await window.showSaveFilePicker(options);
+
+            files.set(id, { name: handle.name, handle });
+
+            return JSON.stringify([id, handle.name]);
+        } catch (error) {
+            if (error && error.name === 'AbortError') {
+                return '';
+            }
+        }
+    }
+
+    files.set(id, { name, download: true });
+
+    return JSON.stringify([id, name]);
+}
+
+export function fileSize(id) {
+    const file = files.get(id);
+
+    return file && file.bytes ? file.bytes.length : -1;
+}
+
+export function fileRead(id, view) {
+    view.set(files.get(id).bytes);
+}
+
+export function fileWrite(id, view) {
+    const file = files.get(id);
+
+    if (file === undefined) {
+        return;
+    }
+
+    const bytes = view.slice();
+
+    file.bytes = bytes;
+
+    if (file.handle) {
+        file.handle.createWritable()
+            .then(async writable => {
+                await writable.write(bytes);
+                await writable.close();
+            })
+            .catch(error => console.error('ixen: saving failed', error));
+        return;
+    }
+
+    const url = URL.createObjectURL(new Blob([bytes]));
+    const anchor = document.createElement('a');
+
+    anchor.href = url;
+    anchor.download = file.name;
+    anchor.style.display = 'none';
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
+
 export function writeClipboard(text) {
     if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(text).catch(() => { });
