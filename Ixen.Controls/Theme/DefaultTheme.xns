@@ -720,6 +720,20 @@ $control_focus_soft:   #EEF1FE
     margin: 2px 0px
 }
 
+#DataGridChoiceFilter {
+    height: 28px
+    background: $control_field
+    color: $control_text
+    border: $control_line 1px inner
+    corner-radius: 4px
+    padding: 0px 8px
+    margin: 2px 2px 4px 2px
+}
+
+#DataGridChoiceFilter:focus {
+    border: $control_focus 1px inner
+}
+
 #DatePicker {
     width: ?
     height: ?

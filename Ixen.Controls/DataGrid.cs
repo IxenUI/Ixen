@@ -13,6 +13,7 @@ namespace Ixen.Controls
         public const string HEADER = "DataGridHeader";
         public const string BODY = "DataGridBody";
         public const string EDITOR = "DataGridEditor";
+        public const string CHOICE_FILTER = "DataGridChoiceFilter";
         public const string FROZEN = "frozen";
 
         private const float EDGE_GRIP = 6;
@@ -61,6 +62,9 @@ namespace Ixen.Controls
 
         private TextField _editor;
         private Menu _choices;
+        private TextField _choiceFilter;
+        private readonly List<MenuItem> _choiceEntries = new List<MenuItem>();
+        private bool _choiceWidthKept;
         private object _choiceItem;
         private int _choiceColumn = -1;
         private object _editItem;
@@ -1166,6 +1170,10 @@ namespace Ixen.Controls
 
         public Menu ChoiceMenu => _choices;
 
+        public TextField ChoiceFilter => _choiceFilter;
+
+        public string ChoiceFilterPlaceholder { get; set; } = "Filter";
+
         private void OpenChoices(int index, int column, IReadOnlyList<string> choices)
         {
             if (_choices == null)
@@ -1173,6 +1181,8 @@ namespace Ixen.Controls
                 _choices = new Menu();
                 _choices.ItemInvoked += OnChoiceInvoked;
                 _choices.Closed += OnChoicesClosed;
+                _choices.Panel.KeyDown += OnChoicePanelKeyDown;
+                _choices.Panel.TextInput += OnChoicePanelTextInput;
                 AddChild(_choices);
             }
 
@@ -1183,10 +1193,20 @@ namespace Ixen.Controls
                 _choices.Panel.RemoveChild(stale);
             }
 
+            _choiceEntries.Clear();
+            _choiceWidthKept = false;
+            _choices.Panel.Styles.MinWidth = null;
+
             object item = _view[index];
             DataColumn choosing = _columns[column];
             string current = choosing.Value?.Invoke(item) ?? RealisedCellText(index, column);
             MenuItem focused = null;
+            bool filtering = choosing.FilterChoices;
+
+            if (filtering)
+            {
+                PlaceChoiceFilter();
+            }
 
             foreach (string choice in choices)
             {
@@ -1198,8 +1218,14 @@ namespace Ixen.Controls
                     focused = entry;
                 }
 
+                _choiceEntries.Add(entry);
                 _choices.AddChild(entry);
                 focused = focused ?? entry;
+            }
+
+            if (filtering)
+            {
+                focused = null;
             }
 
             _choiceItem = item;
@@ -1215,7 +1241,132 @@ namespace Ixen.Controls
             };
             _choices.Open = true;
 
-            focused?.Focus();
+            if (filtering)
+            {
+                _choiceFilter.Focus();
+            }
+            else
+            {
+                focused?.Focus();
+            }
+        }
+
+        private void PlaceChoiceFilter()
+        {
+            if (_choiceFilter == null)
+            {
+                _choiceFilter = new TextField { TypeName = CHOICE_FILTER };
+                _choiceFilter.TextChanged += OnChoiceFilterChanged;
+                _choiceFilter.KeyDown += OnChoiceFilterKeyDown;
+            }
+
+            _choiceFilter.Placeholder = ChoiceFilterPlaceholder;
+            _choiceFilter.Label = ChoiceFilterPlaceholder;
+            _choiceFilter.Text = "";
+            _choices.Panel.AddChild(_choiceFilter);
+        }
+
+        private bool IsFilteringChoices => _choiceFilter != null && _choiceFilter.Parent == _choices?.Panel;
+
+        private void OnChoiceFilterChanged(object sender, EventArgs args)
+        {
+            if (!IsFilteringChoices)
+            {
+                return;
+            }
+
+            if (!_choiceWidthKept && _choices.Panel.ActualWidth > 0)
+            {
+                _choiceWidthKept = true;
+                _choices.Panel.Styles.MinWidth = new MinWidthStyleDescriptor
+                {
+                    Unit = SizeUnit.Pixels,
+                    Value = _choices.Panel.ActualWidth
+                };
+            }
+
+            string wanted = _choiceFilter.Text ?? "";
+
+            foreach (MenuItem entry in _choiceEntries)
+            {
+                if (entry.Parent != null)
+                {
+                    _choices.Panel.RemoveChild(entry);
+                }
+            }
+
+            foreach (MenuItem entry in _choiceEntries)
+            {
+                if (wanted.Length == 0
+                    || entry.Text.IndexOf(wanted, StringComparison.CurrentCultureIgnoreCase) >= 0)
+                {
+                    _choices.Panel.AddChild(entry);
+                }
+            }
+
+            _choices.Panel.Invalidate();
+        }
+
+        private MenuItem FirstShownChoice()
+        {
+            foreach (VisualElement child in _choices.Panel.ChildElements)
+            {
+                if (child is MenuItem entry && entry.IsEnabled)
+                {
+                    return entry;
+                }
+            }
+
+            return null;
+        }
+
+        private void OnChoiceFilterKeyDown(object sender, KeyEventArgs args)
+        {
+            if (args.Handled || args.Modifiers != KeyModifiers.None || !IsFilteringChoices)
+            {
+                return;
+            }
+
+            MenuItem first = FirstShownChoice();
+
+            if (args.Key == Key.Down)
+            {
+                args.Handled = true;
+                first?.Focus();
+            }
+            else if (args.Key == Key.Enter)
+            {
+                args.Handled = true;
+                first?.PerformClick();
+            }
+        }
+
+        private void OnChoicePanelKeyDown(object sender, KeyEventArgs args)
+        {
+            if (args.Handled || args.Key != Key.Up || args.Modifiers != KeyModifiers.None || !IsFilteringChoices)
+            {
+                return;
+            }
+
+            MenuItem first = FirstShownChoice();
+
+            if (first != null && Host?.FocusedElement == first)
+            {
+                args.Handled = true;
+                _choiceFilter.Focus();
+            }
+        }
+
+        private void OnChoicePanelTextInput(object sender, TextInputEventArgs args)
+        {
+            if (args.Handled || !IsFilteringChoices || Host?.FocusedElement == _choiceFilter)
+            {
+                return;
+            }
+
+            args.Handled = true;
+            _choiceFilter.Focus();
+            _choiceFilter.Insert(args.Text);
         }
 
         private void OnChoiceInvoked(object sender, MenuItemEventArgs args)
