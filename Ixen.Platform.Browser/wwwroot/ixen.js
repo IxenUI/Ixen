@@ -1,11 +1,15 @@
 let canvas = null;
 let context = null;
+let editor = null;
 let exports = null;
 let image = null;
 let bytes = null;
 let pending = false;
 let presented = false;
 let touches = 0;
+let apple = false;
+let textActive = false;
+let composing = false;
 
 const POINTER_MOVE = 0;
 const POINTER_DOWN = 1;
@@ -27,14 +31,52 @@ export async function attach(id) {
 
     exports = assembly.Ixen.Platform.Browser.BrowserExports;
 
+    const platform = (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || '';
+    apple = /mac|iphone|ipad|ipod/i.test(platform);
+
+    editor = createEditor();
+
     new ResizeObserver(() => requestFrame()).observe(canvas);
     watchRatio();
     listen();
     requestFrame();
 
-    const platform = (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || '';
+    return apple;
+}
 
-    return /mac|iphone|ipad|ipod/i.test(platform);
+function createEditor() {
+    const area = document.createElement('textarea');
+
+    area.setAttribute('autocomplete', 'off');
+    area.setAttribute('autocorrect', 'off');
+    area.setAttribute('autocapitalize', 'off');
+    area.setAttribute('spellcheck', 'false');
+    area.setAttribute('aria-hidden', 'true');
+    area.tabIndex = -1;
+
+    Object.assign(area.style, {
+        position: 'fixed',
+        left: '0px',
+        top: '0px',
+        width: '1px',
+        height: '1em',
+        padding: '0',
+        border: '0',
+        margin: '0',
+        opacity: '0',
+        resize: 'none',
+        overflow: 'hidden',
+        whiteSpace: 'pre',
+        color: 'transparent',
+        background: 'transparent',
+        caretColor: 'transparent',
+        outline: 'none',
+        pointerEvents: 'none'
+    });
+
+    document.body.appendChild(area);
+
+    return area;
 }
 
 function watchRatio() {
@@ -71,9 +113,56 @@ function pointer(action, e, button) {
     exports.OnPointer(action, x, y, button, kindOf(e), idOf(e), modifiers(e));
 }
 
+function syncFocus() {
+    textActive = exports.IsTextActive();
+
+    const target = textActive ? editor : canvas;
+
+    if (document.activeElement !== target) {
+        target.focus({ preventScroll: true });
+    }
+}
+
+function keydown(e) {
+    if (e.isComposing || e.keyCode === 229 || composing) {
+        return;
+    }
+
+    if (isPaste(e)) {
+        return;
+    }
+
+    let handled = exports.OnKeyDown(e.code || '', e.key || '', modifiers(e), e.repeat);
+
+    if (!handled && e.target === canvas && typed(e)) {
+        exports.OnText(e.key);
+        handled = true;
+    }
+
+    if (handled || e.key === 'Tab') {
+        e.preventDefault();
+    }
+
+    syncFocus();
+}
+
+function keyup(e) {
+    if (e.isComposing || composing) {
+        return;
+    }
+
+    exports.OnKeyUp(e.code || '', e.key || '', modifiers(e));
+}
+
+function isPaste(e) {
+    const accel = apple ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey;
+
+    return (accel && !e.altKey && (e.key === 'v' || e.key === 'V' || e.code === 'KeyV'))
+        || (e.shiftKey && !e.ctrlKey && !e.metaKey && e.key === 'Insert');
+}
+
 function listen() {
     canvas.addEventListener('pointerdown', e => {
-        canvas.focus({ preventScroll: true });
         canvas.setPointerCapture(e.pointerId);
 
         if (e.pointerType !== 'mouse') {
@@ -82,6 +171,7 @@ function listen() {
 
         pointer(POINTER_DOWN, e, e.button);
         e.preventDefault();
+        syncFocus();
     });
 
     canvas.addEventListener('pointermove', e => {
@@ -89,6 +179,7 @@ function listen() {
             const held = (e.buttons & BUTTON_FLAGS[e.button]) !== 0;
 
             pointer(held ? POINTER_DOWN : POINTER_UP, e, e.button);
+            syncFocus();
             return;
         }
 
@@ -113,6 +204,8 @@ function listen() {
                 exports.OnPointer(POINTER_LEAVE, 0, 0, -1, KIND_TOUCH, idOf(e), 0);
             }
         }
+
+        syncFocus();
     });
 
     canvas.addEventListener('pointercancel', e => {
@@ -145,27 +238,51 @@ function listen() {
 
     canvas.addEventListener('contextmenu', e => e.preventDefault());
 
-    canvas.addEventListener('keydown', e => {
-        if (e.isComposing) {
+    for (const target of [canvas, editor]) {
+        target.addEventListener('keydown', keydown);
+        target.addEventListener('keyup', keyup);
+    }
+
+    editor.addEventListener('compositionstart', () => {
+        composing = true;
+    });
+
+    editor.addEventListener('compositionupdate', e => {
+        const text = e.data || '';
+        const caret = Math.min(text.length, editor.selectionStart);
+
+        exports.OnComposition(text, caret);
+    });
+
+    editor.addEventListener('compositionend', e => {
+        composing = false;
+        exports.OnCommit(e.data || '');
+        editor.value = '';
+        syncFocus();
+    });
+
+    editor.addEventListener('input', e => {
+        if (composing || e.isComposing) {
             return;
         }
 
-        let handled = exports.OnKeyDown(e.code || '', e.key || '', modifiers(e), e.repeat);
-
-        if (!handled && typed(e)) {
-            exports.OnText(e.key);
-            handled = true;
+        if (e.inputType === 'insertText' && e.data) {
+            exports.OnText(e.data);
         }
 
-        if (handled || e.key === 'Tab') {
-            e.preventDefault();
-        }
+        editor.value = '';
     });
 
-    canvas.addEventListener('keyup', e => {
-        if (exports.OnKeyUp(e.code || '', e.key || '', modifiers(e))) {
-            e.preventDefault();
+    document.addEventListener('paste', e => {
+        if (document.activeElement !== editor && document.activeElement !== canvas) {
+            return;
         }
+
+        const text = e.clipboardData ? e.clipboardData.getData('text/plain') : '';
+
+        e.preventDefault();
+        exports.OnPaste(text, 'KeyV', 'v', apple ? 8 : 2);
+        syncFocus();
     });
 }
 
@@ -226,5 +343,42 @@ export function setTitle(title) {
 export function setCursor(css) {
     if (canvas !== null) {
         canvas.style.cursor = css;
+    }
+}
+
+export function setTextInput(active, x, y, height, masked, multiline) {
+    if (editor === null) {
+        return;
+    }
+
+    const rect = canvas.getBoundingClientRect();
+
+    editor.style.left = `${rect.left + x}px`;
+    editor.style.top = `${rect.top + y}px`;
+    editor.style.height = `${Math.max(1, height)}px`;
+    editor.style.fontSize = `${Math.max(1, height * 0.8)}px`;
+    editor.setAttribute('autocomplete', masked ? 'new-password' : 'off');
+    editor.setAttribute('enterkeyhint', multiline ? 'enter' : 'done');
+
+    if (active !== textActive) {
+        textActive = active;
+
+        if (composing && !active) {
+            editor.blur();
+        }
+
+        const target = active ? editor : canvas;
+
+        if (document.activeElement === editor || document.activeElement === canvas || document.activeElement === document.body) {
+            if (document.activeElement !== target) {
+                target.focus({ preventScroll: true });
+            }
+        }
+    }
+}
+
+export function writeClipboard(text) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).catch(() => { });
     }
 }

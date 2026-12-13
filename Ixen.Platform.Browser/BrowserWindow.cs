@@ -1,5 +1,6 @@
 using Ixen.Core;
 using Ixen.Core.Input;
+using Ixen.Core.Visual;
 using Ixen.Core.Visual.Styles.Descriptors;
 using SkiaSharp;
 using System;
@@ -15,7 +16,15 @@ namespace Ixen.Platform.Browser
         private readonly BrowserScheduler _scheduler = new();
         private readonly PixelBuffer _pixelBuffer = new();
 
+        private readonly BrowserClipboard _clipboard = new();
+
         private SKSurface _surface;
+        private bool _textActive;
+        private float _textX;
+        private float _textY;
+        private float _textHeight;
+        private bool _textMasked;
+        private bool _textMultiline;
         private IntPtr _pixels;
         private int _width;
         private int _height;
@@ -25,7 +34,7 @@ namespace Ixen.Platform.Browser
             _ixenSurface = ixenSurface;
             _ixenSurface.PreservesFrame = true;
 
-            _host = new IxenHost(ixenSurface, BrowserInterop.RequestFrame, _scheduler, null, SetCursor,
+            _host = new IxenHost(ixenSurface, BrowserInterop.RequestFrame, _scheduler, _clipboard, SetCursor,
                 new BrowserImageSource(baseAddress));
 
             IxenSynchronizationContext.Install(ixenSurface);
@@ -114,7 +123,7 @@ namespace Ixen.Platform.Browser
             return mapped != Key.None && _host.KeyDown(mapped, BrowserKeys.Modifiers(modifiers), repeat);
         }
 
-        internal bool KeyUp(string code, string key, int modifiers)
+        internal void KeyUp(string code, string key, int modifiers)
         {
             Key mapped = BrowserKeys.Map(code, key);
 
@@ -122,11 +131,73 @@ namespace Ixen.Platform.Browser
             {
                 _host.KeyUp(mapped, BrowserKeys.Modifiers(modifiers));
             }
-
-            return false;
         }
 
         internal void Text(string text) => _host.TextInput(text);
+
+        internal void Composition(string text, int caret)
+        {
+            if (string.IsNullOrEmpty(text))
+            {
+                _host.CancelComposition();
+                return;
+            }
+
+            _host.Composition(text, Math.Max(0, Math.Min(caret, text.Length)));
+        }
+
+        internal void Commit(string text)
+        {
+            if (string.IsNullOrEmpty(text))
+            {
+                _host.CancelComposition();
+                return;
+            }
+
+            _host.CommitComposition(text);
+        }
+
+        internal void Paste(string text, string code, string key, int modifiers)
+        {
+            _clipboard.Pasted(text);
+            KeyDown(code, key, modifiers, false);
+        }
+
+        internal bool IsTextActive => _ixenSurface.FocusedElement is TextField focused && focused.IsEnabled;
+
+        private void SyncTextInput()
+        {
+            TextField field = IsTextActive ? (TextField)_ixenSurface.FocusedElement : null;
+            float x = 0;
+            float y = 0;
+            float height = 0;
+            bool masked = false;
+            bool multiline = false;
+
+            if (field != null)
+            {
+                field.CaretBounds(field.IsComposing ? field.CompositionStart : field.DisplayCaret, out x, out y, out height);
+                masked = field.Password;
+                multiline = field.Multiline;
+            }
+
+            bool active = field != null;
+
+            if (active == _textActive && x == _textX && y == _textY && height == _textHeight
+                && masked == _textMasked && multiline == _textMultiline)
+            {
+                return;
+            }
+
+            _textActive = active;
+            _textX = x;
+            _textY = y;
+            _textHeight = height;
+            _textMasked = masked;
+            _textMultiline = multiline;
+
+            BrowserInterop.SetTextInput(active, x, y, height, masked, multiline);
+        }
 
         internal unsafe void Frame(double time, int width, int height, double ratio)
         {
@@ -144,6 +215,7 @@ namespace Ixen.Platform.Browser
                 var pixels = new Span<byte>((void*)_pixelBuffer.Ptr, _pixelBuffer.RowBytes * height);
 
                 BrowserInterop.Present(pixels, width, height);
+                SyncTextInput();
             }
 
             if (_scheduler.WantsFrames || _ixenSurface.IsDirty)

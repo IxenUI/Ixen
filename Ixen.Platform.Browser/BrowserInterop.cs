@@ -11,6 +11,12 @@ namespace Ixen.Platform.Browser
         [JSImport("attach", MODULE)]
         internal static partial Task<bool> Attach(string canvasId);
 
+        [JSImport("writeClipboard", MODULE)]
+        internal static partial void WriteClipboard(string text);
+
+        [JSImport("setTextInput", MODULE)]
+        internal static partial void SetTextInput(bool active, double x, double y, double height, bool masked, bool multiline);
+
         [JSImport("setCursor", MODULE)]
         internal static partial void SetCursor(string css);
 

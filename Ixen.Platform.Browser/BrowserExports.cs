@@ -21,10 +21,23 @@ namespace Ixen.Platform.Browser
             => BrowserWindow.Current != null && BrowserWindow.Current.KeyDown(code, key, modifiers, repeat);
 
         [JSExport]
-        internal static bool OnKeyUp(string code, string key, int modifiers)
-            => BrowserWindow.Current != null && BrowserWindow.Current.KeyUp(code, key, modifiers);
+        internal static void OnKeyUp(string code, string key, int modifiers)
+            => BrowserWindow.Current?.KeyUp(code, key, modifiers);
 
         [JSExport]
         internal static void OnText(string text) => BrowserWindow.Current?.Text(text);
+
+        [JSExport]
+        internal static void OnComposition(string text, int caret) => BrowserWindow.Current?.Composition(text, caret);
+
+        [JSExport]
+        internal static void OnCommit(string text) => BrowserWindow.Current?.Commit(text);
+
+        [JSExport]
+        internal static void OnPaste(string text, string code, string key, int modifiers)
+            => BrowserWindow.Current?.Paste(text, code, key, modifiers);
+
+        [JSExport]
+        internal static bool IsTextActive() => BrowserWindow.Current != null && BrowserWindow.Current.IsTextActive;
     }
 }
