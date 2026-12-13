@@ -10,6 +10,12 @@ let touches = 0;
 let apple = false;
 let textActive = false;
 let composing = false;
+let mirror = { text: '', start: 0, end: 0, backward: false };
+let overlay = null;
+let rootId = -1;
+let focusedId = -1;
+let focusing = false;
+const nodes = new Map();
 
 const POINTER_MOVE = 0;
 const POINTER_DOWN = 1;
@@ -35,6 +41,7 @@ export async function attach(id) {
     apple = /mac|iphone|ipad|ipod/i.test(platform);
 
     editor = createEditor();
+    overlay = createOverlay();
 
     new ResizeObserver(() => requestFrame()).observe(canvas);
     watchRatio();
@@ -52,6 +59,7 @@ function createEditor() {
     area.setAttribute('autocapitalize', 'off');
     area.setAttribute('spellcheck', 'false');
     area.setAttribute('aria-hidden', 'true');
+    area.dataset.ixenEditor = '';
     area.tabIndex = -1;
 
     Object.assign(area.style, {
@@ -77,6 +85,40 @@ function createEditor() {
     document.body.appendChild(area);
 
     return area;
+}
+
+function createOverlay() {
+    const root = document.createElement('div');
+
+    Object.assign(root.style, {
+        position: 'fixed',
+        left: '0px',
+        top: '0px',
+        width: '0px',
+        height: '0px',
+        overflow: 'hidden',
+        opacity: '0',
+        pointerEvents: 'none',
+        whiteSpace: 'nowrap',
+        fontSize: '1px'
+    });
+
+    canvas.insertAdjacentElement('afterend', root);
+
+    return root;
+}
+
+function placeOverlay() {
+    const rect = canvas.getBoundingClientRect();
+
+    overlay.style.left = `${rect.left}px`;
+    overlay.style.top = `${rect.top}px`;
+    overlay.style.width = `${rect.width}px`;
+    overlay.style.height = `${rect.height}px`;
+}
+
+function inOverlay(element) {
+    return element !== null && overlay !== null && overlay.contains(element) && element !== overlay;
 }
 
 function watchRatio() {
@@ -113,14 +155,35 @@ function pointer(action, e, button) {
     exports.OnPointer(action, x, y, button, kindOf(e), idOf(e), modifiers(e));
 }
 
+function focusQuietly(element) {
+    if (document.activeElement === element) {
+        return;
+    }
+
+    focusing = true;
+
+    try {
+        element.focus({ preventScroll: true });
+    } finally {
+        focusing = false;
+    }
+}
+
 function syncFocus() {
     textActive = exports.IsTextActive();
 
-    const target = textActive ? editor : canvas;
-
-    if (document.activeElement !== target) {
-        target.focus({ preventScroll: true });
+    if (textActive) {
+        focusQuietly(editor);
+        return;
     }
+
+    if (document.activeElement === editor || !inOverlay(document.activeElement)) {
+        focusQuietly(canvas);
+    }
+}
+
+function ours(element) {
+    return element === canvas || element === editor || element === document.body || inOverlay(element);
 }
 
 function keydown(e) {
@@ -134,7 +197,7 @@ function keydown(e) {
 
     let handled = exports.OnKeyDown(e.code || '', e.key || '', modifiers(e), e.repeat);
 
-    if (!handled && e.target === canvas && typed(e)) {
+    if (!handled && e.target !== editor && typed(e)) {
         exports.OnText(e.key);
         handled = true;
     }
@@ -238,10 +301,27 @@ function listen() {
 
     canvas.addEventListener('contextmenu', e => e.preventDefault());
 
-    for (const target of [canvas, editor]) {
+    for (const target of [canvas, editor, overlay]) {
         target.addEventListener('keydown', keydown);
         target.addEventListener('keyup', keyup);
     }
+
+    overlay.addEventListener('click', e => {
+        const element = e.target.closest('[data-ixen]');
+
+        if (element !== null) {
+            e.preventDefault();
+            exports.OnAccessibleAction(Number(element.dataset.ixen), 0);
+        }
+    });
+
+    overlay.addEventListener('focusin', e => {
+        const element = e.target.closest('[data-ixen]');
+
+        if (!focusing && element !== null && Number(element.dataset.ixen) !== focusedId) {
+            exports.OnAccessibleAction(Number(element.dataset.ixen), 1);
+        }
+    });
 
     editor.addEventListener('compositionstart', () => {
         composing = true;
@@ -257,24 +337,44 @@ function listen() {
     editor.addEventListener('compositionend', e => {
         composing = false;
         exports.OnCommit(e.data || '');
-        editor.value = '';
+        writeMirror();
         syncFocus();
     });
 
-    editor.addEventListener('input', e => {
-        if (composing || e.isComposing) {
+    editor.addEventListener('beforeinput', e => {
+        if (composing || e.isComposing || e.inputType.startsWith('insertComposition')) {
             return;
         }
 
-        if (e.inputType === 'insertText' && e.data) {
-            exports.OnText(e.data);
+        e.preventDefault();
+
+        switch (e.inputType) {
+            case 'insertText':
+            case 'insertReplacementText':
+                if (e.data) {
+                    exports.OnText(e.data);
+                }
+
+                break;
+            case 'deleteContentBackward':
+                exports.OnKeyDown('Backspace', 'Backspace', 0, false);
+                break;
+            case 'deleteContentForward':
+                exports.OnKeyDown('Delete', 'Delete', 0, false);
+                break;
         }
 
-        editor.value = '';
+        syncFocus();
+    });
+
+    editor.addEventListener('input', () => {
+        if (!composing) {
+            writeMirror();
+        }
     });
 
     document.addEventListener('paste', e => {
-        if (document.activeElement !== editor && document.activeElement !== canvas) {
+        if (!ours(document.activeElement) || document.activeElement === document.body) {
             return;
         }
 
@@ -346,9 +446,33 @@ export function setCursor(css) {
     }
 }
 
-export function setTextInput(active, x, y, height, masked, multiline) {
+function writeMirror() {
+    if (editor.value !== mirror.text) {
+        editor.value = mirror.text;
+    }
+
+    if (document.activeElement === editor) {
+        editor.setSelectionRange(mirror.start, mirror.end, mirror.backward ? 'backward' : 'forward');
+    }
+}
+
+export function setTextInput(active, x, y, height, masked, multiline, label, text, start, end, backward) {
     if (editor === null) {
         return;
+    }
+
+    mirror = { text: active ? text : '', start, end, backward };
+
+    if (active) {
+        editor.removeAttribute('aria-hidden');
+        setAttribute(editor, 'aria-label', label || null);
+        setAttribute(editor, 'aria-multiline', multiline ? 'true' : null);
+    } else {
+        editor.setAttribute('aria-hidden', 'true');
+    }
+
+    if (!composing) {
+        writeMirror();
     }
 
     const rect = canvas.getBoundingClientRect();
@@ -367,13 +491,182 @@ export function setTextInput(active, x, y, height, masked, multiline) {
             editor.blur();
         }
 
-        const target = active ? editor : canvas;
-
-        if (document.activeElement === editor || document.activeElement === canvas || document.activeElement === document.body) {
-            if (document.activeElement !== target) {
-                target.focus({ preventScroll: true });
+        if (ours(document.activeElement)) {
+            if (active) {
+                focusQuietly(editor);
+                writeMirror();
+            } else if (document.activeElement === editor) {
+                focusMirror();
             }
         }
+    }
+}
+
+const STATE_FOCUSABLE = 1;
+const STATE_MULTILINE = 8;
+const STATE_DISABLED = 64;
+const STATE_CHECKED = 128;
+const STATE_SELECTED = 256;
+const STATE_EXPANDED = 512;
+const STATE_INVALID = 1024;
+const STATE_EXPANDABLE = 2048;
+const STATE_MULTISELECTABLE = 4096;
+const STATE_CHECKABLE = 8192;
+
+const ACTIONS_SELECTING = 64 | 256 | 512;
+
+const CHECKED_ROLES = new Set(['checkbox', 'radio', 'switch', 'menuitem']);
+const SELECTED_ROLES = new Set(['tab', 'option', 'treeitem', 'row', 'gridcell', 'columnheader']);
+const VALUE_ROLES = new Set(['textbox']);
+
+function setAttribute(element, name, value) {
+    if (value === null || value === undefined) {
+        if (element.hasAttribute(name)) {
+            element.removeAttribute(name);
+        }
+    } else if (element.getAttribute(name) !== String(value)) {
+        element.setAttribute(name, String(value));
+    }
+}
+
+function setText(element, text) {
+    let span = element.firstChild;
+
+    if (!text) {
+        if (span !== null && span.nodeType === Node.ELEMENT_NODE && span.dataset.ixenText !== undefined) {
+            span.remove();
+        }
+
+        return;
+    }
+
+    if (span === null || span.nodeType !== Node.ELEMENT_NODE || span.dataset.ixenText === undefined) {
+        span = document.createElement('span');
+        span.dataset.ixenText = '';
+        element.insertBefore(span, element.firstChild);
+    }
+
+    if (span.textContent !== text) {
+        span.textContent = text;
+    }
+}
+
+function apply(element, n) {
+    const [, , role, name, description, value, shortcut, states, actions, live, x, y, w, h,
+        hasRange, minimum, maximum, now, rows, columns, rowIndex, columnIndex] = n;
+    const plain = role === '#text' || role === '';
+    const has = flag => (states & flag) !== 0;
+
+    setAttribute(element, 'role', plain ? null : role);
+    setAttribute(element, 'aria-label', plain || !name ? null : name);
+    setText(element, role === '#text' ? name : VALUE_ROLES.has(role) ? value : null);
+    setAttribute(element, 'aria-level', role === 'heading' ? 2 : null);
+    setAttribute(element, 'aria-description', description || null);
+    setAttribute(element, 'aria-keyshortcuts', shortcut || null);
+    setAttribute(element, 'aria-disabled', has(STATE_DISABLED) ? 'true' : null);
+    setAttribute(element, 'aria-checked', CHECKED_ROLES.has(role) && (role !== 'menuitem' || has(STATE_CHECKABLE))
+        ? (has(STATE_CHECKED) ? 'true' : 'false') : null);
+    setAttribute(element, 'aria-pressed', role === 'button' && has(STATE_CHECKABLE) ? (has(STATE_CHECKED) ? 'true' : 'false') : null);
+    setAttribute(element, 'aria-selected', SELECTED_ROLES.has(role) && (has(STATE_SELECTED) || (actions & ACTIONS_SELECTING) !== 0)
+        ? (has(STATE_SELECTED) ? 'true' : 'false') : null);
+    setAttribute(element, 'aria-expanded', has(STATE_EXPANDABLE) ? (has(STATE_EXPANDED) ? 'true' : 'false') : null);
+    setAttribute(element, 'aria-invalid', has(STATE_INVALID) ? 'true' : null);
+    setAttribute(element, 'aria-multiselectable', has(STATE_MULTISELECTABLE) ? 'true' : null);
+    setAttribute(element, 'aria-multiline', role === 'textbox' && has(STATE_MULTILINE) ? 'true' : null);
+    setAttribute(element, 'aria-valuemin', hasRange ? minimum : null);
+    setAttribute(element, 'aria-valuemax', hasRange ? maximum : null);
+    setAttribute(element, 'aria-valuenow', hasRange ? now : null);
+    setAttribute(element, 'aria-rowcount', rows > 0 ? rows : null);
+    setAttribute(element, 'aria-colcount', rows > 0 ? columns : null);
+    setAttribute(element, 'aria-rowindex', rowIndex >= 0 ? rowIndex + 1 : null);
+    setAttribute(element, 'aria-colindex', columnIndex >= 0 ? columnIndex + 1 : null);
+    setAttribute(element, 'aria-live', live === 2 ? 'assertive' : live === 1 ? 'polite' : null);
+    setAttribute(element, 'tabindex', has(STATE_FOCUSABLE) ? -1 : null);
+
+    const style = element.style;
+
+    style.left = `${x}px`;
+    style.top = `${y}px`;
+    style.width = `${w}px`;
+    style.height = `${h}px`;
+}
+
+function create(id) {
+    const element = document.createElement('div');
+
+    element.dataset.ixen = String(id);
+    Object.assign(element.style, { position: 'absolute', margin: '0', padding: '0', boxSizing: 'border-box', outline: 'none' });
+    nodes.set(id, element);
+
+    return element;
+}
+
+function reorder(pairs) {
+    const last = new Map();
+
+    for (let i = 0; i < pairs.length; i += 2) {
+        const id = pairs[i];
+        const parentId = pairs[i + 1];
+        const element = nodes.get(id) || create(id);
+        const parent = parentId < 0 ? overlay : nodes.get(parentId);
+
+        if (parent === undefined) {
+            continue;
+        }
+
+        const previous = last.has(parentId) ? last.get(parentId) : null;
+        const first = parent.firstChild !== null && parent.firstChild.dataset && parent.firstChild.dataset.ixenText !== undefined
+            ? parent.firstChild.nextSibling : parent.firstChild;
+        const wanted = previous === null ? first : previous.nextSibling;
+
+        if (element.parentNode !== parent || (previous === null ? element !== first : element.previousSibling !== previous)) {
+            parent.insertBefore(element, wanted === element ? element.nextSibling : wanted);
+        }
+
+        last.set(parentId, element);
+    }
+}
+
+function focusMirror() {
+    const element = nodes.get(focusedId);
+
+    if (element !== undefined && element.hasAttribute('tabindex')) {
+        focusQuietly(element);
+    } else if (inOverlay(document.activeElement) || document.activeElement === editor) {
+        focusQuietly(canvas);
+    }
+}
+
+export function syncAccessibility(updates, removed, order, root, focused) {
+    placeOverlay();
+
+    for (const id of JSON.parse(removed)) {
+        const element = nodes.get(id);
+
+        if (element !== undefined) {
+            element.remove();
+            nodes.delete(id);
+        }
+    }
+
+    const changed = JSON.parse(updates);
+
+    for (const n of changed) {
+        apply(nodes.get(n[0]) || create(n[0]), n);
+    }
+
+    if (order !== null) {
+        reorder(JSON.parse(order));
+    }
+
+    rootId = root;
+
+    const moved = focused !== focusedId;
+
+    focusedId = focused;
+
+    if (moved && ours(document.activeElement) && !exports.IsTextActive()) {
+        focusMirror();
     }
 }
 

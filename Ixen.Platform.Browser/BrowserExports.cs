@@ -38,6 +38,9 @@ namespace Ixen.Platform.Browser
             => BrowserWindow.Current?.Paste(text, code, key, modifiers);
 
         [JSExport]
+        internal static void OnAccessibleAction(int id, int kind) => BrowserWindow.Current?.Accessible(id, kind);
+
+        [JSExport]
         internal static bool IsTextActive() => BrowserWindow.Current != null && BrowserWindow.Current.IsTextActive;
     }
 }

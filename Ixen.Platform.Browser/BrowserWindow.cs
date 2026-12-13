@@ -2,8 +2,10 @@ using Ixen.Core;
 using Ixen.Core.Input;
 using Ixen.Core.Visual;
 using Ixen.Core.Visual.Styles.Descriptors;
+using Ixen.Platform.Browser.Accessibility;
 using SkiaSharp;
 using System;
+using System.Diagnostics;
 
 namespace Ixen.Platform.Browser
 {
@@ -25,6 +27,17 @@ namespace Ixen.Platform.Browser
         private float _textHeight;
         private bool _textMasked;
         private bool _textMultiline;
+        private string _textLabel;
+        private string _textValue;
+        private int _textStart;
+        private int _textEnd;
+        private bool _textBackward;
+        private const long ACCESSIBILITY_PERIOD_MS = 100;
+
+        private readonly BrowserAccessibility _accessibility;
+        private bool _accessibilityUrgent = true;
+        private long _accessibilityAt;
+        private IDisposable _accessibilityLater;
         private IntPtr _pixels;
         private int _width;
         private int _height;
@@ -38,6 +51,8 @@ namespace Ixen.Platform.Browser
                 new BrowserImageSource(baseAddress));
 
             IxenSynchronizationContext.Install(ixenSurface);
+
+            _accessibility = new BrowserAccessibility(ixenSurface);
 
             _ixenSurface.TitleChanged += OnTitleChanged;
             OnTitleChanged();
@@ -93,6 +108,11 @@ namespace Ixen.Platform.Browser
             PointerKind pointerKind = kind == KIND_TOUCH ? PointerKind.Touch : PointerKind.Mouse;
             KeyModifiers keys = BrowserKeys.Modifiers(modifiers);
 
+            if (action != POINTER_MOVE)
+            {
+                _accessibilityUrgent = true;
+            }
+
             switch (action)
             {
                 case POINTER_MOVE:
@@ -120,6 +140,8 @@ namespace Ixen.Platform.Browser
         {
             Key mapped = BrowserKeys.Map(code, key);
 
+            _accessibilityUrgent = true;
+
             return mapped != Key.None && _host.KeyDown(mapped, BrowserKeys.Modifiers(modifiers), repeat);
         }
 
@@ -133,10 +155,16 @@ namespace Ixen.Platform.Browser
             }
         }
 
-        internal void Text(string text) => _host.TextInput(text);
+        internal void Text(string text)
+        {
+            _accessibilityUrgent = true;
+            _host.TextInput(text);
+        }
 
         internal void Composition(string text, int caret)
         {
+            _accessibilityUrgent = true;
+
             if (string.IsNullOrEmpty(text))
             {
                 _host.CancelComposition();
@@ -148,6 +176,8 @@ namespace Ixen.Platform.Browser
 
         internal void Commit(string text)
         {
+            _accessibilityUrgent = true;
+
             if (string.IsNullOrEmpty(text))
             {
                 _host.CancelComposition();
@@ -173,18 +203,29 @@ namespace Ixen.Platform.Browser
             float height = 0;
             bool masked = false;
             bool multiline = false;
+            string label = null;
+            string value = null;
+            int start = 0;
+            int end = 0;
+            bool backward = false;
 
             if (field != null)
             {
                 field.CaretBounds(field.IsComposing ? field.CompositionStart : field.DisplayCaret, out x, out y, out height);
                 masked = field.Password;
                 multiline = field.Multiline;
+                label = _accessibility.FocusedName ?? field.Placeholder;
+                value = field.IsComposing ? _textValue : field.DisplayText;
+                start = field.SelectionStart;
+                end = start + field.SelectionLength;
+                backward = field.CaretIndex == start && end > start;
             }
 
             bool active = field != null;
 
             if (active == _textActive && x == _textX && y == _textY && height == _textHeight
-                && masked == _textMasked && multiline == _textMultiline)
+                && masked == _textMasked && multiline == _textMultiline && label == _textLabel
+                && value == _textValue && start == _textStart && end == _textEnd && backward == _textBackward)
             {
                 return;
             }
@@ -195,8 +236,44 @@ namespace Ixen.Platform.Browser
             _textHeight = height;
             _textMasked = masked;
             _textMultiline = multiline;
+            _textLabel = label;
+            _textValue = value;
+            _textStart = start;
+            _textEnd = end;
+            _textBackward = backward;
 
-            BrowserInterop.SetTextInput(active, x, y, height, masked, multiline);
+            BrowserInterop.SetTextInput(active, x, y, height, masked, multiline, label, value ?? string.Empty,
+                start, end, backward);
+        }
+
+        internal void Accessible(int id, int kind)
+        {
+            _accessibilityUrgent = true;
+            _accessibility.Act(id, kind);
+        }
+
+        private void SyncAccessibility()
+        {
+            long now = Stopwatch.GetTimestamp();
+            long wait = ACCESSIBILITY_PERIOD_MS - (now - _accessibilityAt) * 1000 / Stopwatch.Frequency;
+
+            if (!_accessibilityUrgent && wait > 0)
+            {
+                _accessibilityLater ??= _scheduler.Schedule((int)wait, false, OnAccessibilityDue);
+                return;
+            }
+
+            _accessibilityLater?.Dispose();
+            _accessibilityLater = null;
+            _accessibilityUrgent = false;
+            _accessibilityAt = now;
+            _accessibility.Sync();
+        }
+
+        private void OnAccessibilityDue()
+        {
+            _accessibilityLater = null;
+            BrowserInterop.RequestFrame();
         }
 
         internal unsafe void Frame(double time, int width, int height, double ratio)
@@ -215,6 +292,7 @@ namespace Ixen.Platform.Browser
                 var pixels = new Span<byte>((void*)_pixelBuffer.Ptr, _pixelBuffer.RowBytes * height);
 
                 BrowserInterop.Present(pixels, width, height);
+                SyncAccessibility();
                 SyncTextInput();
             }
 

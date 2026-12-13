@@ -15,7 +15,11 @@ namespace Ixen.Platform.Browser
         internal static partial void WriteClipboard(string text);
 
         [JSImport("setTextInput", MODULE)]
-        internal static partial void SetTextInput(bool active, double x, double y, double height, bool masked, bool multiline);
+        internal static partial void SetTextInput(bool active, double x, double y, double height, bool masked, bool multiline,
+            string label, string text, int selectionStart, int selectionEnd, bool backward);
+
+        [JSImport("syncAccessibility", MODULE)]
+        internal static partial void SyncAccessibility(string updates, string removed, string order, int root, int focused);
 
         [JSImport("setCursor", MODULE)]
         internal static partial void SetCursor(string css);
