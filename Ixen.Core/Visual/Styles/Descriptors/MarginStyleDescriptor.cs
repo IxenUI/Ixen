@@ -15,31 +15,21 @@
 
         internal override bool CanGenerateSource => true;
         internal override string ToSource()
-            => $"new {nameof(MarginStyleDescriptor)} " +
-                "{ " +
+            => $"new {nameof(MarginStyleDescriptor)} " + SidesSource();
+
+        internal string SidesSource()
+            => "{ " +
                     $"{nameof(Top)} = new {nameof(SizeStyleDescriptor)} " +
-                    "{ " +
-                        $"{nameof(SizeStyleDescriptor.Unit)} = {nameof(SizeUnit)}.{Top.Unit}, " +
-                        $"{nameof(SizeStyleDescriptor.Value)} = {SourceOf(Top.Value)} " +
-                    "}, " +
+                    "{ " + Top.PlainFields() + "}, " +
 
                     $"{nameof(Right)} = new {nameof(SizeStyleDescriptor)} " +
-                    "{ " +
-                        $"{nameof(SizeStyleDescriptor.Unit)} = {nameof(SizeUnit)}.{Right.Unit}, " +
-                        $"{nameof(SizeStyleDescriptor.Value)} = {SourceOf(Right.Value)} " +
-                    "}, " +
+                    "{ " + Right.PlainFields() + "}, " +
 
                     $"{nameof(Bottom)} = new {nameof(SizeStyleDescriptor)} " +
-                    "{ " +
-                        $"{nameof(SizeStyleDescriptor.Unit)} = {nameof(SizeUnit)}.{Bottom.Unit}, " +
-                        $"{nameof(SizeStyleDescriptor.Value)} = {SourceOf(Bottom.Value)} " +
-                    "}, " +
+                    "{ " + Bottom.PlainFields() + "}, " +
 
                     $"{nameof(Left)} = new {nameof(SizeStyleDescriptor)} " +
-                    "{ " +
-                        $"{nameof(SizeStyleDescriptor.Unit)} = {nameof(SizeUnit)}.{Left.Unit}, " +
-                        $"{nameof(SizeStyleDescriptor.Value)} = {SourceOf(Left.Value)} " +
-                    "}, " +
+                    "{ " + Left.PlainFields() + "}, " +
                 "}";
     }
 }

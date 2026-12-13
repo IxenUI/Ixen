@@ -7,7 +7,7 @@ namespace Ixen.Core.Visual.Styles.Parsers
     internal class GapStyleParser : StyleParser
     {
         private static Regex _splitter = new Regex(@"[^ \t]+");
-        private static Regex _length = new Regex(@"^([0-9]+(?:\.[0-9]+)?)(px)?$");
+        private static Regex _length = new Regex(@"^([0-9]+(?:\.[0-9]+)?)(px|rem)?$");
 
         public GapStyleDescriptor Descriptor { get; } = new();
 
@@ -25,6 +25,7 @@ namespace Ixen.Core.Visual.Styles.Parsers
             }
 
             var lengths = new float[parts.Count];
+            var rems = new bool[parts.Count];
 
             for (int i = 0; i < parts.Count; i++)
             {
@@ -35,10 +36,20 @@ namespace Ixen.Core.Visual.Styles.Parsers
                 {
                     return false;
                 }
+
+                if (length.Groups[2].Value == "rem")
+                {
+                    lengths[i] *= SizeStyleDescriptor.REM;
+                    rems[i] = true;
+                }
             }
 
+            int column = parts.Count == 2 ? 1 : 0;
+
             Descriptor.Row = lengths[0];
-            Descriptor.Column = parts.Count == 2 ? lengths[1] : lengths[0];
+            Descriptor.RowRems = rems[0];
+            Descriptor.Column = lengths[column];
+            Descriptor.ColumnRems = rems[column];
 
             return true;
         }

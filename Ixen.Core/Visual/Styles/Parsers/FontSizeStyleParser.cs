@@ -5,7 +5,7 @@ namespace Ixen.Core.Visual.Styles.Parsers
 {
     internal class FontSizeStyleParser : StyleParser
     {
-        private static Regex _regex = new Regex(@"^([0-9]+(?:\.[0-9]+)?)(px)?$");
+        private static Regex _regex = new Regex(@"^([0-9]+(?:\.[0-9]+)?)(px|rem)?$");
 
         public Descriptors.FontSizeStyleDescriptor Descriptor { get; } = new();
 
@@ -24,7 +24,7 @@ namespace Ixen.Core.Visual.Styles.Parsers
                 return false;
             }
 
-            Descriptor.Value = value;
+            Descriptor.Value = m.Groups[2].Value == "rem" ? value * Descriptors.SizeStyleDescriptor.REM : value;
 
             return true;
         }

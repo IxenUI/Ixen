@@ -25,6 +25,7 @@ namespace Ixen.Core.Visual.Styles.Descriptors
         public SizeUnit Unit { get; set; } = SizeUnit.Unset; // by default, is equivalent to Weight, but does not override inherited value
         public float Value { get; set; } = 1;
         public float Offset { get; set; } = 0;
+        public bool Rems { get; set; }
 
         public SizeFunction Function { get; set; } = SizeFunction.None;
         public List<SizePart> Parts { get; set; } = new List<SizePart>();
@@ -36,10 +37,15 @@ namespace Ixen.Core.Visual.Styles.Descriptors
             Unit = other.Unit;
             Value = other.Value;
             Offset = other.Offset;
+            Rems = other.Rems;
             Function = other.Function;
             Parts = other.Parts;
             TrackMin = other.TrackMin;
         }
+
+        public const float REM = FontSizeStyleDescriptor.DEFAULT_SIZE;
+
+        internal float Length(float fontScale) => Rems ? Value * fontScale : Value;
 
         internal float Of(float available)
         {
@@ -63,6 +69,12 @@ namespace Ixen.Core.Visual.Styles.Descriptors
             }
         }
 
+        internal string PlainFields()
+            => $"{nameof(Unit)} = {nameof(SizeUnit)}.{Unit}, "
+                + $"{nameof(Value)} = {SourceOf(Value)}"
+                + (Rems ? $", {nameof(Rems)} = true" : "")
+                + " ";
+
         internal string Fields()
         {
             string parts = Parts.Count == 0
@@ -78,6 +90,7 @@ namespace Ixen.Core.Visual.Styles.Descriptors
             return $"{nameof(Unit)} = {nameof(SizeUnit)}.{Unit}, "
                 + $"{nameof(Value)} = {SourceOf(Value)}, "
                 + $"{nameof(Offset)} = {SourceOf(Offset)}, "
+                + (Rems ? $"{nameof(Rems)} = true, " : "")
                 + $"{nameof(Function)} = {nameof(SizeFunction)}.{Function}"
                 + parts + trackMin + " ";
         }

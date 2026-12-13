@@ -113,7 +113,7 @@ namespace Ixen.Core.Visual.Styles.Parsers
             {
                 var plain = new SizeStyleParser(token);
 
-                if (!plain.IsValid)
+                if (!plain.IsValid || plain.Descriptor.Rems)
                 {
                     return false;
                 }
@@ -133,7 +133,7 @@ namespace Ixen.Core.Visual.Styles.Parsers
             var low = new SizeStyleParser(bounds[0]);
             var high = new SizeStyleParser(bounds[1]);
 
-            if (!low.IsValid || !high.IsValid)
+            if (!low.IsValid || !high.IsValid || low.Descriptor.Rems || high.Descriptor.Rems)
             {
                 return false;
             }

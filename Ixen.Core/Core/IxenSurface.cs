@@ -352,6 +352,7 @@ namespace Ixen.Core
 
             _measureComputer.Measured = 0;
             _measureComputer.FontScale = _fontScale;
+            _arrangeComputer.FontScale = _fontScale;
             _measureComputer.LinearText = FontSpec.LinearAt(_scale);
             _measureComputer.ReducedMotion = _reducedMotion;
 

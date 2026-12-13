@@ -236,3 +236,20 @@ generated_weights {
 generated_weights_named {
     font-weight: semi-bold
 }
+
+generated_rems {
+    width: 10rem
+    height: 2.5rem
+    min-width: 4rem
+    max-height: 20rem
+    margin: 1rem 8px
+    padding: 0.5rem 1rem 0.25rem 2px
+    gap: 1rem 4px
+    font-size: 1.25rem
+    left: 0.5rem
+}
+
+@keyframes generated_rem_grow {
+    0%   { width: 1rem }
+    100% { width: 3rem }
+}

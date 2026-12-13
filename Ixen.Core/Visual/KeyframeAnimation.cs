@@ -357,7 +357,7 @@ namespace Ixen.Core.Visual
                         ? _element.Animations.OpacityFor()
                         : _element.Animations.SizeFor(identifier);
 
-                    slot.Hold(sampled.Unit, sampled.Value);
+                    slot.Hold(sampled.Unit, sampled.Value, sampled.Rems);
                     continue;
                 }
 
@@ -477,7 +477,7 @@ namespace Ixen.Core.Visual
                     continue;
                 }
 
-                if (from.Unit != to.Unit || !SizeTransition.CanInterpolate(from.Unit))
+                if (from.Unit != to.Unit || from.Rems != to.Rems || !SizeTransition.CanInterpolate(from.Unit))
                 {
                     return from;
                 }
@@ -495,7 +495,8 @@ namespace Ixen.Core.Visual
                 {
                     Offset = progress,
                     Unit = from.Unit,
-                    Value = from.Value + (to.Value - from.Value) * eased
+                    Value = from.Value + (to.Value - from.Value) * eased,
+                    Rems = from.Rems
                 };
             }
 

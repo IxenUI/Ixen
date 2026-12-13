@@ -104,6 +104,7 @@ namespace Ixen.Core.Visual
     internal class SizeTransition
     {
         internal Styles.Descriptors.SizeUnit Unit;
+        internal bool Rems;
         internal float Offset;
         internal float From;
         internal float To;
@@ -135,14 +136,16 @@ namespace Ixen.Core.Visual
                 _descriptor.Unit = Unit;
                 _descriptor.Value = Current;
                 _descriptor.Offset = Offset;
+                _descriptor.Rems = Rems;
 
                 return _descriptor;
             }
         }
 
-        internal void Jump(Styles.Descriptors.SizeUnit unit, float value, float offset = 0)
+        internal void Jump(Styles.Descriptors.SizeUnit unit, float value, float offset = 0, bool rems = false)
         {
             Unit = unit;
+            Rems = rems;
             Offset = offset;
             From = value;
             To = value;
@@ -153,9 +156,9 @@ namespace Ixen.Core.Visual
             Steps = 0;
         }
 
-        internal void Hold(Styles.Descriptors.SizeUnit unit, float value)
+        internal void Hold(Styles.Descriptors.SizeUnit unit, float value, bool rems = false)
         {
-            Jump(unit, value);
+            Jump(unit, value, 0, rems);
             Held = true;
         }
 
@@ -578,12 +581,12 @@ namespace Ixen.Core.Visual
             Color?.Jump(Color.To);
             Border?.Jump(Border.To);
 
-            Width?.Jump(Width.Unit, Width.To);
-            Height?.Jump(Height.Unit, Height.To);
-            Left?.Jump(Left.Unit, Left.To);
-            Top?.Jump(Top.Unit, Top.To);
-            Right?.Jump(Right.Unit, Right.To);
-            Bottom?.Jump(Bottom.Unit, Bottom.To);
+            Width?.Jump(Width.Unit, Width.To, Width.Offset, Width.Rems);
+            Height?.Jump(Height.Unit, Height.To, Height.Offset, Height.Rems);
+            Left?.Jump(Left.Unit, Left.To, Left.Offset, Left.Rems);
+            Top?.Jump(Top.Unit, Top.To, Top.Offset, Top.Rems);
+            Right?.Jump(Right.Unit, Right.To, Right.Offset, Right.Rems);
+            Bottom?.Jump(Bottom.Unit, Bottom.To, Bottom.Offset, Bottom.Rems);
 
             Transform?.Jump(Transform.To);
             Opacity?.Jump(Opacity.Unit, Opacity.To);

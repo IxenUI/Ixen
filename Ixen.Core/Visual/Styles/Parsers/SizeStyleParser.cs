@@ -10,7 +10,7 @@ namespace Ixen.Core.Visual.Styles.Parsers
     internal class SizeStyleParser : StyleParser
     {
         private static Regex _regex = new Regex(
-            @"^\s*(?:(\?)|([0-9]+(?:\.[0-9]+)?)(px|%|\*|)(?:([+-][0-9]+(?:\.[0-9]+)?)px)?)\s*$");
+            @"^\s*(?:(\?)|([0-9]+(?:\.[0-9]+)?)(px|rem|%|\*|)(?:([+-][0-9]+(?:\.[0-9]+)?)px)?)\s*$");
         public SizeStyleDescriptor Descriptor { get; } = new SizeStyleDescriptor();
 
         public SizeStyleParser(string content)
@@ -60,6 +60,12 @@ namespace Ixen.Core.Visual.Styles.Parsers
             {
                 case "px":
                     Descriptor.Unit = SizeUnit.Pixels;
+                    return true;
+
+                case "rem":
+                    Descriptor.Unit = SizeUnit.Pixels;
+                    Descriptor.Value = floatValue * SizeStyleDescriptor.REM;
+                    Descriptor.Rems = true;
                     return true;
 
                 case "%":

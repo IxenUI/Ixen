@@ -7,9 +7,6 @@ namespace Ixen.Core.Visual.Styles.Descriptors
         internal override bool CanGenerateSource => true;
         internal override string ToSource()
             => $"new {nameof(MaxWidthStyleDescriptor)} " +
-                "{ " +
-                    $"{nameof(Unit)} = {nameof(SizeUnit)}.{Unit}, " +
-                    $"{nameof(Value)} = {SourceOf(Value)} " +
-                "}";
+                "{ " + PlainFields() + "}";
     }
 }

@@ -144,7 +144,7 @@ namespace Ixen.Core.Visual.Computers
             }
         }
 
-        private static float Bounded(VisualElement element, float size, bool horizontal)
+        private float Bounded(VisualElement element, float size, bool horizontal)
         {
             VisualElementStylesHandlers handlers = element.StylesHandlers;
 
@@ -157,16 +157,16 @@ namespace Ixen.Core.Visual.Computers
                 ? (BoundStyleDescriptor)handlers.MaxWidth.Descriptor
                 : handlers.MaxHeight.Descriptor;
 
-            if (max.IsDeclared && size > max.Value)
+            if (max.IsDeclared && size > max.Length(FontScale))
             {
-                size = max.Value;
+                size = max.Length(FontScale);
             }
 
             BoundStyleDescriptor min = horizontal
                 ? (BoundStyleDescriptor)handlers.MinWidth.Descriptor
                 : handlers.MinHeight.Descriptor;
 
-            return min.IsDeclared && size < min.Value ? min.Value : size;
+            return min.IsDeclared && size < min.Length(FontScale) ? min.Length(FontScale) : size;
         }
 
         private float ContentSize(VisualElement element, float available, bool horizontal)
@@ -943,7 +943,7 @@ namespace Ixen.Core.Visual.Computers
             }
         }
 
-        internal static float GapOf(VisualElement element, bool isRow)
+        internal static float GapOf(VisualElement element, bool isRow, float fontScale)
         {
             if (element.StylesHandlers == null)
             {
@@ -952,10 +952,12 @@ namespace Ixen.Core.Visual.Computers
 
             GapStyleDescriptor gap = element.StylesHandlers.Gap.Descriptor;
 
-            return isRow ? gap.Column : gap.Row;
+            return isRow ? gap.ColumnAt(fontScale) : gap.RowAt(fontScale);
         }
 
-        internal static float TrackGap(VisualElement element, bool horizontal)
+        private float GapOf(VisualElement element, bool isRow) => GapOf(element, isRow, FontScale);
+
+        private float TrackGap(VisualElement element, bool horizontal)
         {
             float[] tracks = horizontal ? element.GridColumns : element.GridRows;
 
@@ -964,7 +966,7 @@ namespace Ixen.Core.Visual.Computers
                 : GapOf(element, horizontal) * (tracks.Length - 1);
         }
 
-        internal static float TotalGap(VisualElement element, bool isRow)
+        private float TotalGap(VisualElement element, bool isRow)
         {
             int count = element.Children.Count + (element.TextInFlow ? 1 : 0);
 
@@ -1012,7 +1014,7 @@ namespace Ixen.Core.Visual.Computers
             switch (style.Unit)
             {
                 case SizeUnit.Pixels:
-                    available = style.Value;
+                    available = style.Length(FontScale);
                     isDefinite = true;
                     return;
 
@@ -1761,7 +1763,7 @@ namespace Ixen.Core.Visual.Computers
 
             value = style.Unit == SizeUnit.Percents
                 ? style.Of(contentAvailable)
-                : style.Value;
+                : style.Length(FontScale);
 
             isSet = true;
         }
@@ -1772,7 +1774,7 @@ namespace Ixen.Core.Visual.Computers
             switch (style.Unit)
             {
                 case SizeUnit.Pixels:
-                    available = style.Value;
+                    available = style.Length(FontScale);
                     isDefinite = true;
                     return;
 
@@ -1884,7 +1886,7 @@ namespace Ixen.Core.Visual.Computers
             switch (style.Unit)
             {
                 case SizeUnit.Pixels:
-                    available = style.Value;
+                    available = style.Length(FontScale);
                     isDefinite = true;
                     return;
 
@@ -2100,7 +2102,7 @@ namespace Ixen.Core.Visual.Computers
             switch (style.Unit)
             {
                 case SizeUnit.Pixels:
-                    return style.Value;
+                    return style.Length(FontScale);
 
                 case SizeUnit.Percents:
                     return style.Of(contentAvailable);

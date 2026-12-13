@@ -33,6 +33,7 @@ namespace Ixen.Core.Visual.Classes
         internal float Offset;
         internal SizeUnit Unit;
         internal float Value;
+        internal bool Rems;
     }
 
     internal struct TransformStop
@@ -168,7 +169,8 @@ namespace Ixen.Core.Visual.Classes
                         {
                             Offset = frame.Offset,
                             Unit = size.Unit,
-                            Value = size.Value
+                            Value = size.Value,
+                            Rems = size.Rems
                         });
 
                         continue;

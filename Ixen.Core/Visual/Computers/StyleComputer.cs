@@ -624,22 +624,22 @@ namespace Ixen.Core.Visual.Computers
 
             if (!transition.HasValue)
             {
-                transition.Jump(target.Unit, target.Value, target.Offset);
+                transition.Jump(target.Unit, target.Value, target.Offset, target.Rems);
                 return;
             }
 
             if (transition.Unit == target.Unit && transition.To == target.Value
-                && transition.Offset == target.Offset)
+                && transition.Offset == target.Offset && transition.Rems == target.Rems)
             {
                 return;
             }
 
             TransitionSpec spec = transitions == null ? default : transitions.SpecOf(identifier);
 
-            if (spec.Duration <= 0 || transition.Unit != target.Unit
+            if (spec.Duration <= 0 || transition.Unit != target.Unit || transition.Rems != target.Rems
                 || transition.Offset != target.Offset || !Interpolatable(target.Unit))
             {
-                transition.Jump(target.Unit, target.Value, target.Offset);
+                transition.Jump(target.Unit, target.Value, target.Offset, target.Rems);
                 return;
             }
 

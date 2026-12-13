@@ -5,6 +5,8 @@ namespace Ixen.Core.Visual.Computers
 {
     internal class ArrangeComputer
     {
+        internal float FontScale = 1;
+
         private readonly List<VisualElement> _anchored = new();
         private VisualElement _root;
         private float _viewportWidth;
@@ -236,7 +238,7 @@ namespace Ixen.Core.Visual.Computers
             bool isRow = type == LayoutType.Row;
             float childX = ContentOriginX(element);
             float childY = ContentOriginY(element);
-            float gap = MeasureComputer.GapOf(element, isRow);
+            float gap = MeasureComputer.GapOf(element, isRow, FontScale);
             ContentAlignStyleDescriptor align = element.StylesHandlers.ContentAlign.Descriptor;
             bool aligned = align.IsDeclared;
 
@@ -391,8 +393,8 @@ namespace Ixen.Core.Visual.Computers
 
             float originX = ContentOriginX(element);
             float originY = ContentOriginY(element);
-            float columnGap = MeasureComputer.GapOf(element, true);
-            float rowGap = MeasureComputer.GapOf(element, false);
+            float columnGap = MeasureComputer.GapOf(element, true, FontScale);
+            float rowGap = MeasureComputer.GapOf(element, false, FontScale);
             ContentAlignStyleDescriptor align = element.StylesHandlers.ContentAlign.Descriptor;
 
             foreach (VisualElement child in element.Children)
