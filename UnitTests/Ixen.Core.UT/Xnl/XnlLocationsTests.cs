@@ -1,0 +1,111 @@
+using Ixen.Core.Language.Xnl;
+using Ixen.Core.Language.Xns;
+using Ixen.Core.Visual.Classes;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using System.Linq;
+
+namespace Ixen.Core.UT.Xnl
+{
+    [TestClass]
+    public class XnlLocationsTests
+    {
+        private static XnlLocation At(string content)
+        {
+            int caret = content.IndexOf('|');
+
+            return XnlLocations.At(content.Remove(caret, 1), caret);
+        }
+
+        [TestMethod]
+        public void TheElementTypeAndNameAreFound()
+        {
+            XnlLocation type = At("tip<Tool|tip> {}");
+
+            Assert.AreEqual(XnlLocationKind.ElementType, type.Kind);
+            Assert.AreEqual("Tooltip", type.Name);
+
+            XnlLocation name = At("ti|p<Tooltip> {}");
+
+            Assert.AreEqual(XnlLocationKind.ElementName, name.Kind);
+            Assert.AreEqual("tip", name.Name);
+        }
+
+        [TestMethod]
+        public void APropertyKnowsTheTypeOfItsElement()
+        {
+            XnlLocation property = At("tip<Tooltip> { cap|tion: \"Play\" }");
+
+            Assert.AreEqual(XnlLocationKind.PropertyName, property.Kind);
+            Assert.AreEqual("caption", property.Name);
+            Assert.AreEqual("Tooltip", property.TypeName);
+        }
+
+        [TestMethod]
+        public void AnIdentifierInABindingCarriesTheWholeWordAndItsScopes()
+        {
+            XnlLocation location = At(
+                "list {} [\n\t@foreach (var album in Albums) {\n\t\trow { text: {album.Ti|tle.Length} }\n\t@}\n]");
+
+            Assert.AreEqual(XnlLocationKind.Binding, location.Kind);
+            Assert.AreEqual("Title", location.Name);
+            Assert.AreEqual("album.Title", location.Binding.Expression);
+            Assert.AreEqual(5, location.Binding.SpanLength);
+            CollectionAssert.AreEqual(new[] { "foreach (var album in Albums) {" }, location.Binding.Scopes.ToArray());
+        }
+
+        [TestMethod]
+        public void TheEndOfAWordStillCounts()
+        {
+            Assert.AreEqual("Play", At("row { click: {Play|()} }").Name);
+            Assert.AreEqual("Tooltip", At("tip<Tooltip|> {}").Name);
+        }
+
+        [TestMethod]
+        public void NothingInsideAStringOfABinding()
+        {
+            Assert.AreEqual(XnlLocationKind.None, At("row { text: {T(\"sta|tus\")} }").Kind);
+        }
+
+        [TestMethod]
+        public void ALoopVariableIsDeclaredByTheNearestRegionAbove()
+        {
+            string content = "a {} [\n\t@foreach (var album in Old) {\n\t@}\n\t@foreach (var album in Albums) key (album.Id) {\n\t\trow { text: {album.Title} }\n\t@}\n]";
+            int use = content.IndexOf("{album.Title", System.StringComparison.Ordinal) + 1;
+
+            Assert.AreEqual(content.IndexOf("album in Albums", System.StringComparison.Ordinal),
+                XnlLocations.DeclarationOf(content, "album", use));
+        }
+
+        [TestMethod]
+        public void ForCountersAndLocalDeclarationsAreFoundToo()
+        {
+            string content = "@var total = 3;\na {} [\n\t@for (int i = 0; i < total; i++) {\n\t\trow { text: {i + total} }\n\t@}\n]";
+            int use = content.IndexOf("{i + total", System.StringComparison.Ordinal) + 1;
+
+            Assert.AreEqual(content.IndexOf("i = 0", System.StringComparison.Ordinal), XnlLocations.DeclarationOf(content, "i", use));
+            Assert.AreEqual(content.IndexOf("total =", System.StringComparison.Ordinal), XnlLocations.DeclarationOf(content, "total", use));
+            Assert.AreEqual(-1, XnlLocations.DeclarationOf(content, "tot", use));
+        }
+
+        [TestMethod]
+        public void AClassNameFindsItsRules()
+        {
+            XnlLocation location = At("row { class: \"wide is-sel|ected\" }");
+
+            Assert.AreEqual(XnlLocationKind.ClassName, location.Kind);
+            Assert.AreEqual("is-selected", location.Name);
+
+            ClassesSet classes = new XnsSource(".wide { width: 10px }\n.is-selected { width: 20px }\n.is-selected:hover { width: 30px }").Compile();
+
+            Assert.AreEqual(2, XnlLocations.Rules(classes, location).Count);
+        }
+
+        [TestMethod]
+        public void AnElementNameFindsItsRuleButNotAClassOfTheSameName()
+        {
+            ClassesSet classes = new XnsSource("row { width: 10px }\n.row { width: 20px }\n#row { width: 30px }").Compile();
+
+            Assert.AreEqual(1, XnlLocations.Rules(classes, At("ro|w {}")).Count);
+        }
+    }
+}

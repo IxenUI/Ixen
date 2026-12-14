@@ -79,45 +79,10 @@ namespace Ixen.LanguageServer.Server
 
         private static IReadOnlyList<Target> InView(Document document, int offset, Workspace workspace, Documents documents)
         {
-            List<XnlToken> tokens = new XnlSource(document.Text).Tokenize();
-            int index = IndexAt(tokens, offset);
+            XnlLocation location = XnlLocations.At(document.Text, offset);
 
-            if (index < 0)
-            {
-                return _none;
-            }
-
-            XnlToken at = tokens[index];
-            StyleClassTarget target;
-            string name;
-
-            switch (at.Type)
-            {
-                case XnlTokenType.ElementName:
-                    target = StyleClassTarget.ElementName;
-                    name = at.Content;
-                    break;
-
-                case XnlTokenType.ElementTypeName:
-                    target = StyleClassTarget.ElementType;
-                    name = at.Content;
-                    break;
-
-                case XnlTokenType.PropertyValue:
-                    if (!string.Equals(PropertyBefore(tokens, index), XnlTypes.CLASS_PROPERTY, StringComparison.Ordinal))
-                    {
-                        return _none;
-                    }
-
-                    target = StyleClassTarget.ClassName;
-                    name = WordAt(document.Text, offset, out bool _);
-                    break;
-
-                default:
-                    return _none;
-            }
-
-            if (string.IsNullOrEmpty(name))
+            if (location.Kind == XnlLocationKind.None || location.Kind == XnlLocationKind.Binding
+                || location.Kind == XnlLocationKind.PropertyName)
             {
                 return _none;
             }
@@ -126,53 +91,13 @@ namespace Ixen.LanguageServer.Server
 
             foreach (Sheet sheet in workspace.Sheets(documents))
             {
-                if (sheet.Classes?.Classes == null)
+                foreach (StyleClass style in XnlLocations.Rules(sheet.Classes, location))
                 {
-                    continue;
-                }
-
-                foreach (StyleClass style in sheet.Classes.Classes)
-                {
-                    if (style.Target == target && string.Equals(Bare(style.Name), name, StringComparison.Ordinal))
-                    {
-                        targets.Add(new Target { Path = sheet.Path, Index = style.SourceIndex, Length = style.SourceLength });
-                    }
+                    targets.Add(new Target { Path = sheet.Path, Index = style.SourceIndex, Length = style.SourceLength });
                 }
             }
 
             return targets;
-        }
-
-        private static string PropertyBefore(List<XnlToken> tokens, int index)
-        {
-            for (int step = index - 1; step >= 0; step--)
-            {
-                XnlToken token = tokens[step];
-
-                if (token.Type == XnlTokenType.PropertyName)
-                {
-                    return token.Content;
-                }
-
-                if (token.Type == XnlTokenType.PropertiesBegin || token.Type == XnlTokenType.PropertiesEnd)
-                {
-                    return null;
-                }
-            }
-
-            return null;
-        }
-
-        private static string Bare(string name)
-        {
-            if (string.IsNullOrEmpty(name))
-            {
-                return name;
-            }
-
-            int colon = name.IndexOf(':');
-
-            return colon < 0 ? name : name.Substring(0, colon);
         }
 
         private static XnsToken TokenAt(List<XnsToken> tokens, int offset)
@@ -186,21 +111,6 @@ namespace Ixen.LanguageServer.Server
             }
 
             return null;
-        }
-
-        private static int IndexAt(List<XnlToken> tokens, int offset)
-        {
-            for (int index = 0; index < tokens.Count; index++)
-            {
-                XnlToken token = tokens[index];
-
-                if (offset >= token.Index && offset < token.Index + token.Length)
-                {
-                    return index;
-                }
-            }
-
-            return -1;
         }
 
         private static string WordAt(string text, int offset, out bool variable)
