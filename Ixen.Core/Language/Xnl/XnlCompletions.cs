@@ -13,7 +13,8 @@ namespace Ixen.Core.Language.Xnl
             Text,
             LineComment,
             BlockComment,
-            Value
+            Value,
+            Code
         }
 
         internal static IReadOnlyList<string> ElementTypes => XnlTypes.Names;
@@ -30,7 +31,7 @@ namespace Ixen.Core.Language.Xnl
 
             ScanState state = Scan(content, spanStart, out bool inBlock, out string typeName);
 
-            if (state == ScanState.LineComment || state == ScanState.BlockComment)
+            if (state == ScanState.LineComment || state == ScanState.BlockComment || state == ScanState.Code)
             {
                 return XnlCompletionContext.None;
             }
@@ -119,6 +120,25 @@ namespace Ixen.Core.Language.Xnl
                             continue;
                         }
 
+                        if (c == XnlExpressions.OPEN && index + 1 < end && content[index + 1] == XnlExpressions.OPEN)
+                        {
+                            index += 2;
+                            continue;
+                        }
+
+                        if (c == XnlExpressions.OPEN)
+                        {
+                            int close = XnlExpressions.End(content, index, end);
+
+                            if (close < 0)
+                            {
+                                return ScanState.Code;
+                            }
+
+                            index = close + 1;
+                            continue;
+                        }
+
                         if (c == '"' || c == '\r' || c == '\n')
                         {
                             state = ScanState.Text;
@@ -148,6 +168,19 @@ namespace Ixen.Core.Language.Xnl
                     continue;
                 }
 
+                if (XnlExpressions.Opens(c) && FollowsPropertyEqual(content, index))
+                {
+                    int close = XnlExpressions.End(content, index, end);
+
+                    if (close < 0)
+                    {
+                        return ScanState.Code;
+                    }
+
+                    index = close + 1;
+                    continue;
+                }
+
                 if (c == '"')
                 {
                     state = ScanState.Value;
@@ -167,6 +200,18 @@ namespace Ixen.Core.Language.Xnl
             }
 
             return state;
+        }
+
+        private static bool FollowsPropertyEqual(string content, int index)
+        {
+            int cursor = index - 1;
+
+            while (cursor >= 0 && (content[cursor] == ' ' || content[cursor] == '\t'))
+            {
+                cursor--;
+            }
+
+            return cursor >= 0 && content[cursor] == ':';
         }
 
         private static int SkipCodeRegion(string content, int marker, int end)

@@ -1,0 +1,315 @@
+using System;
+using System.Collections.Generic;
+
+namespace Ixen.Core.Language.Xnl
+{
+    internal static class XnlExpressions
+    {
+        internal const char OPEN = '{';
+        internal const char CLOSE = '}';
+        internal const char TWO_WAY_OPEN = '[';
+        internal const char TWO_WAY_CLOSE = ']';
+
+        private static readonly HashSet<string> _keywords = new HashSet<string>(StringComparer.Ordinal)
+        {
+            "and", "as", "await", "base", "bool", "byte", "char", "checked", "decimal", "default",
+            "double", "false", "float", "in", "int", "is", "long", "nameof", "new", "not", "null",
+            "object", "or", "out", "ref", "sizeof", "static", "string", "switch", "this", "true",
+            "typeof", "unchecked", "var", "when", "with"
+        };
+
+        internal static bool Opens(char c) => c == OPEN || c == TWO_WAY_OPEN;
+
+        internal static int End(string text, int open) => End(text, open, text.Length);
+
+        internal static int End(string text, int open, int limit)
+        {
+            char opener = text[open];
+            char closer = opener == TWO_WAY_OPEN ? TWO_WAY_CLOSE : CLOSE;
+            int depth = 0;
+
+            for (int i = open + 1; i < limit; i++)
+            {
+                char c = text[i];
+
+                if (c == '\r' || c == '\n')
+                {
+                    return -1;
+                }
+
+                if (c == '"' || c == '\'')
+                {
+                    i = LiteralEnd(text, i, limit);
+
+                    if (i < 0)
+                    {
+                        return -1;
+                    }
+
+                    continue;
+                }
+
+                if (c == opener)
+                {
+                    depth++;
+                }
+                else if (c == closer)
+                {
+                    if (depth == 0)
+                    {
+                        return i;
+                    }
+
+                    depth--;
+                }
+            }
+
+            return -1;
+        }
+
+        internal static int LiteralEnd(string text, int quote, int limit)
+        {
+            char mark = text[quote];
+            bool verbatim = mark == '"' && IsVerbatim(text, quote);
+
+            for (int i = quote + 1; i < limit; i++)
+            {
+                char c = text[i];
+
+                if (c == '\r' || c == '\n')
+                {
+                    return -1;
+                }
+
+                if (verbatim)
+                {
+                    if (c != '"')
+                    {
+                        continue;
+                    }
+
+                    if (i + 1 < limit && text[i + 1] == '"')
+                    {
+                        i++;
+                        continue;
+                    }
+
+                    return i;
+                }
+
+                if (c == '\\')
+                {
+                    i++;
+                    continue;
+                }
+
+                if (c == mark)
+                {
+                    return i;
+                }
+            }
+
+            return -1;
+        }
+
+        private static bool IsVerbatim(string text, int quote)
+        {
+            int at = quote - 1;
+
+            if (at >= 0 && text[at] == '$')
+            {
+                at--;
+            }
+
+            if (at >= 0 && text[at] == '@')
+            {
+                return true;
+            }
+
+            return quote >= 2 && text[quote - 1] == '$' && text[quote - 2] == '@';
+        }
+
+        internal static List<XnlValueSpan> Spans(string text, int start, int length)
+        {
+            var spans = new List<XnlValueSpan>();
+            int end = Math.Min(text.Length, start + length);
+
+            if (TwoWay(text, start, end, spans))
+            {
+                return spans;
+            }
+
+            int textStart = start;
+            int i = start;
+
+            while (i < end)
+            {
+                char c = text[i];
+
+                if ((c == OPEN || c == CLOSE) && i + 1 < end && text[i + 1] == c)
+                {
+                    i += 2;
+                    continue;
+                }
+
+                if (c == '\\' && i + 1 < end && XnlTokenizer.IsEscaped(text[i + 1]))
+                {
+                    i += 2;
+                    continue;
+                }
+
+                if (c == OPEN)
+                {
+                    int close = End(text, i, end);
+
+                    if (close > 0)
+                    {
+                        AddText(spans, textStart, i);
+                        spans.Add(new XnlValueSpan(i, 1, XnlValueSpanKind.Delimiter));
+                        Code(text, i + 1, close, spans);
+                        spans.Add(new XnlValueSpan(close, 1, XnlValueSpanKind.Delimiter));
+                        i = close + 1;
+                        textStart = i;
+                        continue;
+                    }
+                }
+
+                i++;
+            }
+
+            AddText(spans, textStart, end);
+
+            return spans;
+        }
+
+        private static bool TwoWay(string text, int start, int end, List<XnlValueSpan> spans)
+        {
+            int first = start;
+            int last = end - 1;
+
+            while (first < end && char.IsWhiteSpace(text[first]))
+            {
+                first++;
+            }
+
+            while (last > first && char.IsWhiteSpace(text[last]))
+            {
+                last--;
+            }
+
+            if (first >= last || text[first] != TWO_WAY_OPEN || text[first + 1] == TWO_WAY_OPEN
+                || End(text, first, end) != last)
+            {
+                return false;
+            }
+
+            spans.Add(new XnlValueSpan(first, 1, XnlValueSpanKind.Delimiter));
+            Code(text, first + 1, last, spans);
+            spans.Add(new XnlValueSpan(last, 1, XnlValueSpanKind.Delimiter));
+
+            return true;
+        }
+
+        private static void AddText(List<XnlValueSpan> spans, int from, int to)
+        {
+            if (to > from)
+            {
+                spans.Add(new XnlValueSpan(from, to - from, XnlValueSpanKind.Text));
+            }
+        }
+
+        private static void Code(string text, int from, int to, List<XnlValueSpan> spans)
+        {
+            int i = from;
+
+            while (i < to)
+            {
+                char c = text[i];
+                int quote = QuoteAt(text, i, to);
+
+                if (quote >= 0)
+                {
+                    int close = LiteralEnd(text, quote, to);
+                    int stop = close < 0 ? to : close + 1;
+
+                    spans.Add(new XnlValueSpan(i, stop - i, XnlValueSpanKind.String));
+                    i = stop;
+                    continue;
+                }
+
+                if (char.IsDigit(c))
+                {
+                    int number = i;
+
+                    while (i < to && (char.IsLetterOrDigit(text[i]) || text[i] == '.' || text[i] == '_'))
+                    {
+                        i++;
+                    }
+
+                    spans.Add(new XnlValueSpan(number, i - number, XnlValueSpanKind.Number));
+                    continue;
+                }
+
+                if (IsIdentifierStart(c) || (c == '@' && i + 1 < to && IsIdentifierStart(text[i + 1])))
+                {
+                    int word = i;
+
+                    i++;
+
+                    while (i < to && IsIdentifierPart(text[i]))
+                    {
+                        i++;
+                    }
+
+                    spans.Add(new XnlValueSpan(word, i - word, KindOf(text, word, i, to)));
+                    continue;
+                }
+
+                i++;
+            }
+        }
+
+        private static int QuoteAt(string text, int at, int to)
+        {
+            int i = at;
+
+            while (i < to && i - at < 2 && (text[i] == '@' || text[i] == '$'))
+            {
+                i++;
+            }
+
+            if (i >= to)
+            {
+                return -1;
+            }
+
+            if (text[i] == '"' || (i == at && text[i] == '\''))
+            {
+                return i;
+            }
+
+            return -1;
+        }
+
+        private static XnlValueSpanKind KindOf(string text, int start, int end, int to)
+        {
+            if (_keywords.Contains(text.Substring(start, end - start)))
+            {
+                return XnlValueSpanKind.Keyword;
+            }
+
+            int next = end;
+
+            while (next < to && char.IsWhiteSpace(text[next]))
+            {
+                next++;
+            }
+
+            return next < to && text[next] == '(' ? XnlValueSpanKind.Method : XnlValueSpanKind.Identifier;
+        }
+
+        private static bool IsIdentifierStart(char c) => char.IsLetter(c) || c == '_';
+
+        private static bool IsIdentifierPart(char c) => char.IsLetterOrDigit(c) || c == '_';
+    }
+}

@@ -59,6 +59,18 @@ namespace Ixen.Core.UT.Xnl
         }
 
         [TestMethod]
+        public void ABareBindingKeepsItsCSharpEscapes()
+        {
+            Assert.AreEqual("[y\tz]", TextOf(Bound(), "escapes_bare"));
+        }
+
+        [TestMethod]
+        public void SeveralCallsSitInOneQuotedValue()
+        {
+            Assert.AreEqual("[a] \"and\" [b]", TextOf(Bound(), "escapes_calls"));
+        }
+
+        [TestMethod]
         public void ADecodedLineBreakIsAHardBreak()
         {
             VisualElement view = Bound();

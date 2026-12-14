@@ -73,7 +73,7 @@ namespace Ixen.LanguageServer.UT.Protocol
                 JsonElement capabilities = answer.GetProperty("result").GetProperty("capabilities");
 
                 Assert.IsTrue(capabilities.GetProperty("definitionProvider").GetBoolean());
-                Assert.AreEqual(8, capabilities.GetProperty("semanticTokensProvider")
+                Assert.AreEqual(11, capabilities.GetProperty("semanticTokensProvider")
                     .GetProperty("legend").GetProperty("tokenTypes").GetArrayLength());
                 Assert.AreEqual(1, capabilities.GetProperty("textDocumentSync").GetProperty("change").GetInt32());
             }

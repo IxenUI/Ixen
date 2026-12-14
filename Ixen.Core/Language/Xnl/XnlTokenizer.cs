@@ -31,6 +31,7 @@ namespace Ixen.Core.Language.Xnl
         private bool _expectPropertyValueBegin = false;
         private bool _expectPropertyValueEnd = false;
         private bool _expectPropertyValue = false;
+        private bool _expectBareValue = false;
 
         private int _contentLevel;
         private int _regionLevel;
@@ -171,9 +172,21 @@ namespace Ixen.Core.Language.Xnl
                     continue;
                 }
 
+                if (_expectBareValue && ReadBareValue())
+                {
+                    SetStatesFlags(XnlTokenType.PropertyValueEnd);
+                    continue;
+                }
+
                 if (ReadComment())
                 {
                     continue;
+                }
+
+                if (_expectBareValue && XnlExpressions.Opens(PeekNonSpaceChar()))
+                {
+                    AddError(LanguageErrorCode.SYNTAX, "This binding is not closed on its line.", _peekIndex, 1);
+                    break;
                 }
 
                 ReportUnexpectedCharacter();
@@ -199,6 +212,7 @@ namespace Ixen.Core.Language.Xnl
             _expectPropertyValueBegin = false;
             _expectPropertyValueEnd = false;
             _expectPropertyValue = false;
+            _expectBareValue = false;
         }
 
         private void SetStatesFlags(XnlTokenType lastType)
@@ -252,6 +266,7 @@ namespace Ixen.Core.Language.Xnl
 
                 case XnlTokenType.PropertyEqual:
                     _expectPropertyValueBegin = true;
+                    _expectBareValue = true;
                     break;
 
                 case XnlTokenType.PropertyValueBegin:
@@ -639,47 +654,127 @@ namespace Ixen.Core.Language.Xnl
             return builder.ToString();
         }
 
+        internal static string Decode(string raw)
+        {
+            if (raw.IndexOf('\\') < 0)
+            {
+                return raw;
+            }
+
+            var builder = new StringBuilder(raw.Length);
+            int literal = 0;
+            int index = 0;
+
+            while (index < raw.Length)
+            {
+                char c = raw[index];
+
+                if (c == XnlExpressions.OPEN && index + 1 < raw.Length && raw[index + 1] == XnlExpressions.OPEN)
+                {
+                    index += 2;
+                    continue;
+                }
+
+                if (c == XnlExpressions.OPEN)
+                {
+                    int close = XnlExpressions.End(raw, index);
+
+                    if (close > 0)
+                    {
+                        builder.Append(Unescape(raw.Substring(literal, index - literal)));
+                        builder.Append(raw, index, close - index + 1);
+                        index = close + 1;
+                        literal = index;
+                        continue;
+                    }
+                }
+
+                index++;
+            }
+
+            builder.Append(Unescape(raw.Substring(literal)));
+
+            return builder.ToString();
+        }
+
         private bool ReadPropertyValue()
         {
-            int index = _index;
+            string content = _source.Content;
             int tokenIndex = _index + 1;
-            bool terminated = false;
-            bool escaped = false;
+            int at = tokenIndex;
 
             while (true)
             {
-                char c = PeekChar();
+                char c = at < content.Length ? content[at] : '\0';
 
                 if (c == '"')
                 {
-                    terminated = true;
                     break;
                 }
 
                 if (c == '\0' || c == '\r' || c == '\n')
                 {
-                    break;
+                    return false;
                 }
 
-                MoveCursor();
-
-                if (c == '\\' && IsEscaped(PeekChar()))
+                if (c == XnlExpressions.OPEN && at + 1 < content.Length && content[at + 1] == XnlExpressions.OPEN)
                 {
-                    escaped = true;
-                    MoveCursor();
+                    at += 2;
+                    continue;
                 }
+
+                if (c == XnlExpressions.OPEN)
+                {
+                    int close = XnlExpressions.End(content, at);
+
+                    if (close > 0)
+                    {
+                        at = close + 1;
+                        continue;
+                    }
+                }
+
+                if (c == '\\' && at + 1 < content.Length && IsEscaped(content[at + 1]))
+                {
+                    at += 2;
+                    continue;
+                }
+
+                at++;
             }
 
-            if (terminated)
+            string raw = content.Substring(tokenIndex, at - tokenIndex);
+
+            _index = at - 1;
+            AddToken(tokenIndex, XnlTokenType.PropertyValue, Decode(raw), raw.Length);
+
+            return true;
+        }
+
+        private bool ReadBareValue()
+        {
+            int index = _index;
+            char c = PeekNonSpaceChar();
+
+            if (!XnlExpressions.Opens(c))
             {
-                string raw = Slice(tokenIndex, _index);
-
-                AddToken(tokenIndex, XnlTokenType.PropertyValue, escaped ? Unescape(raw) : raw, raw.Length);
-                return true;
+                _index = index;
+                return false;
             }
 
-            _index = index;
-            return false;
+            int start = _peekIndex;
+            int close = XnlExpressions.End(_source.Content, start);
+
+            if (close < 0)
+            {
+                _index = index;
+                return false;
+            }
+
+            _index = close;
+            AddToken(start, XnlTokenType.PropertyValue, Slice(start, close));
+
+            return true;
         }
     }
 }

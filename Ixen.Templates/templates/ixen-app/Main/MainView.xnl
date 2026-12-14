@@ -1,5 +1,5 @@
 shell {} [
 	title { text: "Ixen App" }
-	greeting { text: "{Greeting}" }
-	<Button> { text: "Press me" click: "{Press()}" }
+	greeting { text: {Greeting} }
+	<Button> { text: "Press me" click: {Press()} }
 ]

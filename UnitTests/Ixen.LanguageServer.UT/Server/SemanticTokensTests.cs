@@ -129,9 +129,12 @@ namespace Ixen.LanguageServer.UT.Server
         [TestMethod]
         public void TheLegendCoversEveryKindTheMapperCanReturn()
         {
-            Assert.AreEqual(8, SemanticTokens.Legend.Length);
+            Assert.AreEqual(11, SemanticTokens.Legend.Length);
             Assert.AreEqual("type", SemanticTokens.Legend[SemanticTokens.TYPE]);
             Assert.AreEqual("operator", SemanticTokens.Legend[SemanticTokens.OPERATOR]);
+            Assert.AreEqual("method", SemanticTokens.Legend[SemanticTokens.METHOD]);
+            Assert.AreEqual("keyword", SemanticTokens.Legend[SemanticTokens.KEYWORD]);
+            Assert.AreEqual("number", SemanticTokens.Legend[SemanticTokens.NUMBER]);
             Assert.AreEqual(0, SemanticTokens.Modifiers.Length);
         }
 
@@ -143,6 +146,20 @@ namespace Ixen.LanguageServer.UT.Server
             AssertToken(data, 0, 0, 0, 5, SemanticTokens.VARIABLE);
             AssertToken(data, 1, 0, 5, 1, SemanticTokens.OPERATOR);
             AssertToken(data, 2, 0, 1, 13, SemanticTokens.TYPE);
+        }
+
+        [TestMethod]
+        public void ABindingIsColouredPieceByPiece()
+        {
+            IReadOnlyList<int> data = Build("a.xnl", "tip { caption: {T(\"a.b\")} }\n");
+
+            AssertToken(data, 0, 0, 0, 3, SemanticTokens.VARIABLE);
+            AssertToken(data, 1, 0, 6, 7, SemanticTokens.PROPERTY);
+            AssertToken(data, 2, 0, 9, 1, SemanticTokens.OPERATOR);
+            AssertToken(data, 3, 0, 1, 1, SemanticTokens.METHOD);
+            AssertToken(data, 4, 0, 2, 5, SemanticTokens.STRING);
+            AssertToken(data, 5, 0, 6, 1, SemanticTokens.OPERATOR);
+            Assert.AreEqual(30, data.Count);
         }
     }
 }

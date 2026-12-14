@@ -14,6 +14,9 @@ namespace Ixen.LanguageServer.Server
         public const int MACRO = 5;
         public const int FUNCTION = 6;
         public const int OPERATOR = 7;
+        public const int METHOD = 8;
+        public const int KEYWORD = 9;
+        public const int NUMBER = 10;
 
         public static readonly string[] Legend =
         {
@@ -24,7 +27,10 @@ namespace Ixen.LanguageServer.Server
             "comment",
             "macro",
             "function",
-            "operator"
+            "operator",
+            "method",
+            "keyword",
+            "number"
         };
 
         public static readonly string[] Modifiers = new string[0];
@@ -49,11 +55,40 @@ namespace Ixen.LanguageServer.Server
 
                 foreach (XnlToken token in source.Tokenize())
                 {
+                    if (token.Type == XnlTokenType.PropertyValue && !token.IsError)
+                    {
+                        foreach (XnlValueSpan span in XnlExpressions.Spans(text, token.Index, token.Length))
+                        {
+                            cursor.Add(span.Index, span.Length, KindOf(span.Kind));
+                        }
+
+                        continue;
+                    }
+
                     cursor.Add(token.Index, token.Length, KindOf(token));
                 }
             }
 
             return data;
+        }
+
+        private static int KindOf(XnlValueSpanKind kind)
+        {
+            switch (kind)
+            {
+                case XnlValueSpanKind.Delimiter:
+                    return OPERATOR;
+                case XnlValueSpanKind.Identifier:
+                    return VARIABLE;
+                case XnlValueSpanKind.Method:
+                    return METHOD;
+                case XnlValueSpanKind.Keyword:
+                    return KEYWORD;
+                case XnlValueSpanKind.Number:
+                    return NUMBER;
+                default:
+                    return STRING;
+            }
         }
 
         private static int KindOf(XnsToken token)

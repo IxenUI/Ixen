@@ -6,5 +6,7 @@ escapes_root {} [
 	escapes_unknown { text: "C:\Users" }
 	escapes_char <XnlTestWidget> { initial: "\"" }
 	escapes_mixed { text: "Total:\n{Count} \"done\"" }
-	escapes_expression { text: "{Label(\"x\")}" }
+	escapes_expression { text: "{Label("x")}" }
+	escapes_bare { text: {Label("y\tz")} }
+	escapes_calls { text: "{Label("a")} \"and\" {Label("b")}" }
 ]
