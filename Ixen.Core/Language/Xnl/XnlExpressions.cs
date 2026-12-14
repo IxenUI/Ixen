@@ -134,6 +134,9 @@ namespace Ixen.Core.Language.Xnl
         }
 
         internal static string Qualify(string expression, Func<string, string> qualifierOf)
+            => Qualify(expression, qualifierOf, null);
+
+        internal static string Qualify(string expression, Func<string, string> qualifierOf, List<int> origins)
         {
             if (string.IsNullOrEmpty(expression))
             {
@@ -152,6 +155,7 @@ namespace Ixen.Core.Language.Xnl
                 {
                     int end = QualifiedLiteralEnd(expression, index);
                     sb.Append(expression, index, end - index + 1);
+                    Track(origins, index, end - index + 1, true);
                     index = end + 1;
                     memberAccess = false;
                     continue;
@@ -169,6 +173,7 @@ namespace Ixen.Core.Language.Xnl
                     }
 
                     sb.Append(c);
+                    Track(origins, index, 1, true);
                     index++;
                     continue;
                 }
@@ -186,13 +191,28 @@ namespace Ixen.Core.Language.Xnl
                 if (qualifier != null)
                 {
                     sb.Append(qualifier).Append('.');
+                    Track(origins, start, qualifier.Length + 1, false);
                 }
 
                 sb.Append(identifier);
+                Track(origins, start, identifier.Length, true);
                 memberAccess = false;
             }
 
             return sb.ToString();
+        }
+
+        private static void Track(List<int> origins, int from, int count, bool advancing)
+        {
+            if (origins == null)
+            {
+                return;
+            }
+
+            for (int i = 0; i < count; i++)
+            {
+                origins.Add(advancing ? from + i : from);
+            }
         }
 
         private static int QualifiedLiteralEnd(string value, int start)
