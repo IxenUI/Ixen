@@ -5,6 +5,7 @@ namespace Ixen.Core.Language.Xnl
         None,
         ElementType,
         PropertyName,
-        PropertyValue
+        PropertyValue,
+        Binding
     }
 }

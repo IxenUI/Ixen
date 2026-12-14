@@ -1,3 +1,4 @@
+using Ixen.Core.Language.Xnl;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using System.Collections.Generic;
@@ -292,70 +293,15 @@ namespace Ixen.Generators.Xnl
         internal static string Qualify(string expression, HashSet<string> memberNames,
             string prefix = MODEL_PARAMETER)
         {
-            if (string.IsNullOrEmpty(expression))
+            return XnlExpressions.Qualify(expression, identifier =>
             {
-                return expression;
-            }
-
-            var sb = new StringBuilder();
-            int index = 0;
-            bool memberAccess = false;
-
-            while (index < expression.Length)
-            {
-                char c = expression[index];
-
-                if (c == '"' || c == '\'')
+                if (!memberNames.Contains(identifier))
                 {
-                    int end = SkipLiteral(expression, index);
-                    sb.Append(expression, index, end - index + 1);
-                    index = end + 1;
-                    memberAccess = false;
-                    continue;
+                    return null;
                 }
 
-                if (!IsIdentifierStart(c))
-                {
-                    if (c == '.')
-                    {
-                        memberAccess = true;
-                    }
-                    else if (!char.IsWhiteSpace(c))
-                    {
-                        memberAccess = false;
-                    }
-
-                    sb.Append(c);
-                    index++;
-                    continue;
-                }
-
-                int start = index;
-
-                while (index < expression.Length && IsIdentifierPart(expression[index]))
-                {
-                    index++;
-                }
-
-                string identifier = expression.Substring(start, index - start);
-
-                if (!memberAccess && memberNames.Contains(identifier))
-                {
-                    if (memberNames is ModelMembers model && model.IsStatic(identifier))
-                    {
-                        sb.Append(model.TypeName).Append('.');
-                    }
-                    else
-                    {
-                        sb.Append(prefix).Append('.');
-                    }
-                }
-
-                sb.Append(identifier);
-                memberAccess = false;
-            }
-
-            return sb.ToString();
+                return memberNames is ModelMembers model && model.IsStatic(identifier) ? model.TypeName : prefix;
+            });
         }
 
         private static bool IsIdentifierStart(char c)

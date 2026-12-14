@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Text;
 
 namespace Ixen.Core.Language.Xnl
 {
@@ -110,6 +111,109 @@ namespace Ixen.Core.Language.Xnl
             }
 
             return -1;
+        }
+
+        internal static bool InLiteral(string text, int open, int limit)
+        {
+            for (int i = open + 1; i < limit; i++)
+            {
+                char c = text[i];
+
+                if (c == '"' || c == '\'')
+                {
+                    i = LiteralEnd(text, i, limit);
+
+                    if (i < 0)
+                    {
+                        return true;
+                    }
+                }
+            }
+
+            return false;
+        }
+
+        internal static string Qualify(string expression, Func<string, string> qualifierOf)
+        {
+            if (string.IsNullOrEmpty(expression))
+            {
+                return expression;
+            }
+
+            var sb = new StringBuilder();
+            int index = 0;
+            bool memberAccess = false;
+
+            while (index < expression.Length)
+            {
+                char c = expression[index];
+
+                if (c == '"' || c == '\'')
+                {
+                    int end = QualifiedLiteralEnd(expression, index);
+                    sb.Append(expression, index, end - index + 1);
+                    index = end + 1;
+                    memberAccess = false;
+                    continue;
+                }
+
+                if (!IsIdentifierStart(c))
+                {
+                    if (c == '.')
+                    {
+                        memberAccess = true;
+                    }
+                    else if (!char.IsWhiteSpace(c))
+                    {
+                        memberAccess = false;
+                    }
+
+                    sb.Append(c);
+                    index++;
+                    continue;
+                }
+
+                int start = index;
+
+                while (index < expression.Length && IsIdentifierPart(expression[index]))
+                {
+                    index++;
+                }
+
+                string identifier = expression.Substring(start, index - start);
+                string qualifier = memberAccess ? null : qualifierOf(identifier);
+
+                if (qualifier != null)
+                {
+                    sb.Append(qualifier).Append('.');
+                }
+
+                sb.Append(identifier);
+                memberAccess = false;
+            }
+
+            return sb.ToString();
+        }
+
+        private static int QualifiedLiteralEnd(string value, int start)
+        {
+            char quote = value[start];
+
+            for (int i = start + 1; i < value.Length; i++)
+            {
+                if (value[i] == '\\')
+                {
+                    i++;
+                    continue;
+                }
+
+                if (value[i] == quote)
+                {
+                    return i;
+                }
+            }
+
+            return value.Length - 1;
         }
 
         private static bool IsVerbatim(string text, int quote)
