@@ -7,6 +7,8 @@ namespace Ixen.Core.Language.Xnl
 {
     internal static class XnlLocations
     {
+        private const char KEYFRAMES_MARKER = '@';
+
         internal static XnlLocation At(string content, int position)
         {
             if (content == null || position < 0 || position > content.Length)
@@ -90,6 +92,30 @@ namespace Ixen.Core.Language.Xnl
             }
 
             return rules;
+        }
+
+        internal static IReadOnlyList<string> ClassNames(ClassesSet classes)
+        {
+            var names = new List<string>();
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+
+            if (classes?.Classes == null)
+            {
+                return names;
+            }
+
+            foreach (StyleClass style in classes.Classes)
+            {
+                string name = Bare(style.Name);
+
+                if (style.Target == StyleClassTarget.ClassName && !string.IsNullOrEmpty(name)
+                    && name[0] != KEYFRAMES_MARKER && seen.Add(name))
+                {
+                    names.Add(name);
+                }
+            }
+
+            return names;
         }
 
         private static XnlLocation InValue(string content, int position, List<XnlToken> tokens, int index)

@@ -17,6 +17,28 @@ namespace Ixen.Core.UT.Xnl
         }
 
         [TestMethod]
+        public void TheClassNamesAreTheClassRulesOnly()
+        {
+            ClassesSet classes = new XnsSource(
+                ".card { width: 10px }\n.card:hover { width: 12px }\n.wide, .tall { width: 1* }\n#Button { width: 2px }\nrow { width: 3px }\n@keyframes pulse { from { opacity: 0 } to { opacity: 1 } }")
+                .Compile();
+
+            CollectionAssert.AreEquivalent(new[] { "card", "wide", "tall" }, XnlLocations.ClassNames(classes).ToArray());
+        }
+
+        [TestMethod]
+        public void TheWordBeingTypedInAClassValueIsAClassValue()
+        {
+            string content = "card { class: \"big sm\" }";
+            XnlCompletionContext located = XnlCompletions.Locate(content, content.IndexOf("sm") + 2);
+
+            Assert.AreEqual(XnlCompletionKind.PropertyValue, located.Kind);
+            Assert.AreEqual("class", located.PropertyName);
+            Assert.AreEqual(content.IndexOf("sm"), located.SpanStart);
+            Assert.AreEqual(2, located.SpanLength);
+        }
+
+        [TestMethod]
         public void TheElementTypeAndNameAreFound()
         {
             XnlLocation type = At("tip<Tool|tip> {}");
