@@ -17,9 +17,17 @@ namespace Ixen.Core.Language.Xnl
             Code
         }
 
+        private static readonly string[] NO_ITEMS = new string[0];
+
         internal static IReadOnlyList<string> ElementTypes => XnlTypes.Names;
 
         internal static XnlCompletionContext At(string content, int position)
+            => At(content, position, XnlTypes.Catalog);
+
+        internal static XnlCompletionContext At(string content, int position, IXnlTypeCatalog catalog)
+            => Fill(Locate(content, position), catalog);
+
+        internal static XnlCompletionContext Locate(string content, int position)
         {
             if (content == null || position < 0 || position > content.Length)
             {
@@ -38,45 +46,52 @@ namespace Ixen.Core.Language.Xnl
 
             if (state == ScanState.Value)
             {
-                return ValueContext(content, spanStart, length, typeName);
+                string property = PropertyBefore(content, spanStart);
+
+                return property == null
+                    ? XnlCompletionContext.None
+                    : new XnlCompletionContext(XnlCompletionKind.PropertyValue, typeName, property, spanStart, length, NO_ITEMS);
             }
 
             if (inBlock)
             {
-                return NameContext(spanStart, length, typeName);
+                return new XnlCompletionContext(XnlCompletionKind.PropertyName, typeName, null, spanStart, length, NO_ITEMS);
             }
 
             return spanStart > 0 && content[spanStart - 1] == '<'
-                ? new XnlCompletionContext(XnlCompletionKind.ElementType, null, null, spanStart, length, XnlTypes.Names)
+                ? new XnlCompletionContext(XnlCompletionKind.ElementType, null, null, spanStart, length, NO_ITEMS)
                 : XnlCompletionContext.None;
         }
 
-        private static XnlCompletionContext NameContext(int spanStart, int length, string typeName)
+        internal static XnlCompletionContext Fill(XnlCompletionContext located, IXnlTypeCatalog catalog)
         {
-            Type type = XnlTypes.Find(typeName);
+            IReadOnlyList<string> items;
 
-            IReadOnlyList<string> items = type == null
-                ? XnlTypes.UniversalProperties
-                : XnlTypes.PropertiesOf(type);
+            switch (located.Kind)
+            {
+                case XnlCompletionKind.ElementType:
+                    items = catalog.ElementTypes;
+                    break;
 
-            return new XnlCompletionContext(XnlCompletionKind.PropertyName, typeName, null, spanStart, length, items);
-        }
+                case XnlCompletionKind.PropertyName:
+                    items = catalog.PropertiesOf(located.TypeName);
+                    break;
 
-        private static XnlCompletionContext ValueContext(string content, int spanStart, int length, string typeName)
-        {
-            Type type = XnlTypes.Find(typeName);
+                case XnlCompletionKind.PropertyValue:
+                    items = catalog.ValuesOf(located.TypeName, located.PropertyName);
+                    break;
 
-            if (type == null)
+                default:
+                    return XnlCompletionContext.None;
+            }
+
+            if (items == null || items.Count == 0)
             {
                 return XnlCompletionContext.None;
             }
 
-            string property = PropertyBefore(content, spanStart);
-            IReadOnlyList<string> items = XnlTypes.ValuesOf(type, property);
-
-            return items.Count == 0
-                ? XnlCompletionContext.None
-                : new XnlCompletionContext(XnlCompletionKind.PropertyValue, typeName, property, spanStart, length, items);
+            return new XnlCompletionContext(located.Kind, located.TypeName, located.PropertyName,
+                located.SpanStart, located.SpanLength, items);
         }
 
         private static ScanState Scan(string content, int end, out bool inBlock, out string typeName)

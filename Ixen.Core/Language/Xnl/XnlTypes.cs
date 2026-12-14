@@ -17,6 +17,10 @@ namespace Ixen.Core.Language.Xnl
 
         internal static readonly string[] UniversalProperties = { CLASS_PROPERTY, SLOT_PROPERTY };
 
+        private static readonly string[] NOT_PROPOSED = { "Classes", "Styles" };
+
+        internal static IXnlTypeCatalog Catalog => ReflectedXnlCatalog.Instance;
+
         private static readonly Dictionary<string, Type> _byName = BuildTypes();
         private static readonly string[] _names = _byName.Keys.OrderBy(n => n, StringComparer.Ordinal).ToArray();
 
@@ -38,9 +42,12 @@ namespace Ixen.Core.Language.Xnl
 
             if (type != null)
             {
-                foreach (PropertyInfo property in Settable(type))
+                foreach (PropertyInfo property in Assignable(type))
                 {
-                    names.Add(ToXnlName(property.Name));
+                    if (Proposed(property.Name))
+                    {
+                        names.Add(ToXnlName(property.Name));
+                    }
                 }
 
                 var events = new HashSet<string>(StringComparer.Ordinal);
@@ -108,14 +115,19 @@ namespace Ixen.Core.Language.Xnl
             return sb.ToString();
         }
 
-        private static IEnumerable<PropertyInfo> Settable(Type type)
+        internal static bool Proposed(string propertyName)
+            => Array.IndexOf(NOT_PROPOSED, propertyName) < 0;
+
+        private static IEnumerable<PropertyInfo> Assignable(Type type)
         {
             return type
                 .GetProperties(BindingFlags.Public | BindingFlags.Instance)
                 .Where(p => p.GetIndexParameters().Length == 0)
-                .Where(p => p.SetMethod != null && p.SetMethod.IsPublic)
-                .Where(p => IsWritableFromXnl(p.PropertyType));
+                .Where(p => p.SetMethod != null && p.SetMethod.IsPublic);
         }
+
+        private static IEnumerable<PropertyInfo> Settable(Type type)
+            => Assignable(type).Where(p => IsWritableFromXnl(p.PropertyType));
 
         private static bool IsWritableFromXnl(Type type)
         {

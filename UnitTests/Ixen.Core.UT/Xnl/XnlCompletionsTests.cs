@@ -242,14 +242,14 @@ namespace Ixen.Core.UT.Xnl
         }
 
         [TestMethod]
-        public void OnlyWhatXnlCanConvertIsProposed()
+        public void WhatABindingCanAssignIsProposedButNotTheStyleCollections()
         {
             string[] items = XnlTypes.PropertiesOf(XnlTypes.Find("VisualElement")).ToArray();
 
             CollectionAssert.AreEqual(
                 new[]
                 {
-                    "accessible-value", "allow-drop", "animation-ended", "class", "click", "command-parameter", "context",
+                    "accessible-value", "allow-drop", "anchor-element", "animation-ended", "class", "click", "command", "command-parameter", "context",
                     "context-requested", "description",
                     "double-click", "drag",
                     "drag-end", "drag-enter", "drag-leave", "drag-over", "drag-start", "drop",
@@ -264,7 +264,7 @@ namespace Ixen.Core.UT.Xnl
                     "transition-ended", "type-name", "wheel", "window-drag"
                 },
                 items,
-                "Classes and Styles have public setters but no XNL value can be converted to them: " + string.Join(", ", items));
+                "a binding can assign any public setter, but Classes and Styles belong to class and the stylesheets: " + string.Join(", ", items));
         }
 
         [TestMethod]
