@@ -2,6 +2,7 @@ using Ixen.Platform;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using System;
 using System.Collections.Concurrent;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace Ixen.Core.UT.Hosts
@@ -76,15 +77,19 @@ namespace Ixen.Core.UT.Hosts
 
             using (SingleInstance first = SingleInstance.Claim(name, Array.Empty<string>(), received.Add))
             {
-                Task[] launches = new Task[5];
+                Thread[] launches = new Thread[5];
 
                 for (int i = 0; i < launches.Length; i++)
                 {
                     string argument = "file" + i;
-                    launches[i] = Task.Run(() => SingleInstance.Claim(name, new[] { argument }, null));
+                    launches[i] = new Thread(() => SingleInstance.Claim(name, new[] { argument }, null));
+                    launches[i].Start();
                 }
 
-                Task.WaitAll(launches);
+                foreach (Thread launch in launches)
+                {
+                    launch.Join();
+                }
 
                 var arrived = new System.Collections.Generic.HashSet<string>();
 
