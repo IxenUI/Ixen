@@ -279,6 +279,42 @@ namespace Ixen.Core.Language.Xnl
             return sb.ToString();
         }
 
+        internal static List<XnlSegment> Segments(string expression, Func<string, string> qualifierOf)
+        {
+            var segments = new List<XnlSegment>();
+            var origins = new List<int>();
+            string qualified = Qualify(expression, qualifierOf, origins);
+
+            if (string.IsNullOrEmpty(qualified))
+            {
+                return segments;
+            }
+
+            int begin = 0;
+
+            for (int i = 1; i <= qualified.Length; i++)
+            {
+                bool inserted = i + 1 < qualified.Length && origins[i] == origins[i + 1] && origins[i - 1] != origins[i];
+
+                if (i < qualified.Length && !inserted)
+                {
+                    continue;
+                }
+
+                int lead = 0;
+
+                while (begin + lead + 1 < i && origins[begin + lead] == origins[begin + lead + 1])
+                {
+                    lead++;
+                }
+
+                segments.Add(new XnlSegment(qualified.Substring(begin, i - begin), origins[begin + lead], lead));
+                begin = i;
+            }
+
+            return segments;
+        }
+
         private static void Track(List<int> origins, int from, int count, bool advancing)
         {
             if (origins == null)

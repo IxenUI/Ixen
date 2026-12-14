@@ -16,6 +16,7 @@ namespace Ixen.Generators.Xnl
     {
         internal const string MODEL_PARAMETER = "model";
         internal const string MODEL_FIELD = "_model";
+        internal const string INTERPOLATION_OPEN = "$\"";
 
         internal const char TWO_WAY_OPEN = '[';
         internal const char TWO_WAY_CLOSE = ']';
@@ -270,7 +271,7 @@ namespace Ixen.Generators.Xnl
                 return Qualify(parts[0].Text, memberNames, prefix);
             }
 
-            var sb = new StringBuilder("$\"");
+            var sb = new StringBuilder(INTERPOLATION_OPEN);
 
             foreach (BindingPart part in parts)
             {
@@ -293,7 +294,12 @@ namespace Ixen.Generators.Xnl
         internal static string Qualify(string expression, HashSet<string> memberNames,
             string prefix = MODEL_PARAMETER)
         {
-            return XnlExpressions.Qualify(expression, identifier =>
+            return XnlExpressions.Qualify(expression, QualifierOf(memberNames, prefix));
+        }
+
+        internal static System.Func<string, string> QualifierOf(HashSet<string> memberNames, string prefix)
+        {
+            return identifier =>
             {
                 if (!memberNames.Contains(identifier))
                 {
@@ -301,7 +307,7 @@ namespace Ixen.Generators.Xnl
                 }
 
                 return memberNames is ModelMembers model && model.IsStatic(identifier) ? model.TypeName : prefix;
-            });
+            };
         }
 
         private static bool IsIdentifierStart(char c)

@@ -59,6 +59,7 @@ namespace Ixen.Generators.Xnl
             INamedTypeSymbol visualElementSymbol = compilation.GetTypeByMetadataName(VISUAL_ELEMENT_METADATA_NAME);
             INamedTypeSymbol componentSymbol = compilation.GetTypeByMetadataName(COMPONENT_METADATA_NAME);
             INamedTypeSymbol regionHostSymbol = compilation.GetTypeByMetadataName(REGION_HOST_METADATA_NAME);
+            bool mapsLines = compilation is CSharpCompilation csharp && csharp.LanguageVersion >= LanguageVersion.CSharp10;
 
             foreach ((string name, string content, string path) in texts)
             {
@@ -74,7 +75,7 @@ namespace Ixen.Generators.Xnl
                 }
 
                 var resolver = new TypeResolver(compilation, visualElementSymbol, componentSymbol, regionHostSymbol);
-                var file = new FileContext(resolver, diagnostics);
+                var file = new FileContext(resolver, diagnostics, new XnlSourceMap(path, content, mapsLines));
 
                 CollectBoundNodes(node, file);
 
@@ -174,6 +175,10 @@ namespace Ixen.Generators.Xnl
             internal string Source;
             internal string Key;
             internal string Loop;
+            internal int ConditionAt = -1;
+            internal int SourceAt = -1;
+            internal int KeyAt = -1;
+            internal int LoopAt = -1;
 
             internal bool Virtual;
 
@@ -209,10 +214,27 @@ namespace Ixen.Generators.Xnl
 
             internal bool InFactory => CurrentRow != null;
 
-            internal FileContext(TypeResolver resolver, List<LanguageError> diagnostics)
+            internal readonly XnlSourceMap Map;
+
+            internal FileContext(TypeResolver resolver, List<LanguageError> diagnostics, XnlSourceMap map)
             {
                 Resolver = resolver;
                 Diagnostics = diagnostics;
+                Map = map;
+            }
+
+            internal string Qualify(string expression, int start, string prefix = XnlBindings.MODEL_PARAMETER)
+                => Map.Qualify(expression, start, ModelMembers, prefix);
+
+            internal string Build(XnlNodeParameter param, List<BindingPart> parts)
+            {
+                if (parts.Count == 1 && parts[0].IsExpression)
+                {
+                    return Qualify(parts[0].Text, Map.Starts(param, parts)[0]);
+                }
+
+                return Map.Around(XnlBindings.BuildExpression(parts, ModelMembers), param.ValueIndex,
+                    param.Value?.Length ?? 0, XnlBindings.INTERPOLATION_OPEN.Length);
             }
 
             internal bool HasBindings => BoundNodes.Count > 0 || Regions.Count > 0 || Binds.Count > 0;
@@ -305,7 +327,7 @@ namespace Ixen.Generators.Xnl
             }
 
             sb.AppendLine($"{tabs}var {region.Prefix}_source = global::Ixen.Core.Visual.Repeater.Items(" +
-                $"{XnlBindings.Qualify(region.Source, file.ModelMembers)});");
+                $"{file.Qualify(region.Source, region.SourceAt)});");
             sb.AppendLine($"{tabs}int {counter} = {region.Prefix}_source == null ? 0 : {region.Prefix}_source.Count;");
 
             if (region.Key == null)
@@ -321,7 +343,7 @@ namespace Ixen.Generators.Xnl
                 sb.AppendLine($"{tabs}{{");
                 sb.AppendLine($"{inner}{region.Declaration} = {region.Prefix}_source[{at}];");
                 sb.AppendLine($"{inner}{prefix}{region.Prefix}_next.Add(" +
-                    $"{XnlBindings.Qualify(region.Key, file.ModelMembers)});");
+                    $"{file.Qualify(region.Key, region.KeyAt)});");
                 sb.AppendLine($"{tabs}}}");
                 sb.AppendLine();
                 sb.AppendLine($"{tabs}Repeater.SyncKeyed({prefix}{region.ParentId}, {instances}, {rows}, " +
@@ -363,7 +385,7 @@ namespace Ixen.Generators.Xnl
 
             sb.AppendLine();
             sb.AppendLine($"{tabs}var {source} = global::Ixen.Core.Visual.Repeater.Items(" +
-                $"{XnlBindings.Qualify(region.Source, file.ModelMembers)});");
+                $"{file.Qualify(region.Source, region.SourceAt)});");
             sb.AppendLine();
             sb.AppendLine($"{tabs}{prefix}{region.ParentId}.SetRegion(");
             sb.AppendLine($"{inner}() => {source} == null ? 0 : {source}.Count,");
@@ -391,7 +413,7 @@ namespace Ixen.Generators.Xnl
             sb.AppendLine($"{inner}{key} =>");
             sb.AppendLine($"{inner}{{");
             sb.AppendLine($"{body}{region.Declaration} = {source}[{key}];");
-            sb.AppendLine($"{body}return {XnlBindings.Qualify(region.Key, file.ModelMembers)};");
+            sb.AppendLine($"{body}return {file.Qualify(region.Key, region.KeyAt)};");
             sb.AppendLine($"{inner}}});");
         }
 
@@ -430,7 +452,7 @@ namespace Ixen.Generators.Xnl
         {
             string condition = region.Condition == null
                 ? null
-                : XnlBindings.Qualify(region.Condition, file.ModelMembers);
+                : file.Qualify(region.Condition, region.ConditionAt);
 
             if (region.Guard == null)
             {
@@ -452,7 +474,7 @@ namespace Ixen.Generators.Xnl
 
             sb.AppendLine($"{tabs}int {counter} = 0;");
             sb.AppendLine();
-            sb.AppendLine($"{tabs}{XnlBindings.Qualify(region.Loop, file.ModelMembers)}");
+            sb.AppendLine($"{tabs}{FOR_KEYWORD} {file.Qualify(region.Loop, region.LoopAt)}");
             sb.AppendLine($"{tabs}{{");
             sb.AppendLine($"{inner}Repeater.Ensure({prefix}{region.ParentId}, {instances}, {rows}, {offset}, " +
                 $"{counter} + 1, _ => new {region.RowType}());");
@@ -504,7 +526,7 @@ namespace Ixen.Generators.Xnl
                 if (param.Name == CLASS_PROPERTY && XnlBindings.HasBinding(param.Value))
                 {
                     sb.AppendLine($"{tabs}{rowVar}.{Identifier(node)}.BindClasses(" +
-                        $"{XnlBindings.BuildExpression(XnlBindings.Parse(param.Value), file.ModelMembers)});");
+                        $"{file.Build(param, XnlBindings.Parse(param.Value))});");
                     continue;
                 }
 
@@ -531,8 +553,7 @@ namespace Ixen.Generators.Xnl
                     continue;
                 }
 
-                sb.AppendLine($"{tabs}{path}.{propertyName} = " +
-                    $"{XnlBindings.BuildExpression(parts, file.ModelMembers)};");
+                sb.AppendLine($"{tabs}{path}.{propertyName} = {file.Build(param, parts)};");
             }
 
             if (resolved.IsComponent && HasBoundProps(node))
@@ -898,7 +919,9 @@ namespace Ixen.Generators.Xnl
                 return null;
             }
 
-            string initializer = XnlBindings.Qualify(code.Substring(equals + 1).Trim(), file.ModelMembers);
+            string value = code.Substring(equals + 1).Trim();
+            int equalsAt = file.Map.Find("=", node.CodeIndex);
+            string initializer = file.Qualify(value, equalsAt < 0 ? -1 : file.Map.Find(value, equalsAt + 1));
 
             return $"{declaration} = {initializer};";
         }
@@ -1048,6 +1071,7 @@ namespace Ixen.Generators.Xnl
                     if (tail.Length == 0)
                     {
                         region.Condition = condition;
+                        region.ConditionAt = file.Map.Find(condition, node.CodeIndex);
                         return true;
                     }
 
@@ -1102,7 +1126,8 @@ namespace Ixen.Generators.Xnl
                     }
 
                     region.Kind = RegionKind.For;
-                    region.Loop = $"{FOR_KEYWORD} {header}";
+                    region.Loop = header;
+                    region.LoopAt = file.Map.Find(header, node.CodeIndex);
 
                     return true;
                 }
@@ -1148,6 +1173,7 @@ namespace Ixen.Generators.Xnl
                 if (SplitClause(tail, out string condition, out string extra) && extra.Length == 0)
                 {
                     region.Condition = condition;
+                    region.ConditionAt = file.Map.Find(condition, node.CodeIndex);
                     return true;
                 }
             }
@@ -1189,6 +1215,10 @@ namespace Ixen.Generators.Xnl
                 return false;
             }
 
+            int declarationAt = file.Map.Find(declaration, node.CodeIndex);
+
+            region.SourceAt = declarationAt < 0 ? -1 : file.Map.Find(source, declarationAt + declaration.Length);
+
             if (tail.Length > 0 && !ParseKeyClause(tail, region))
             {
                 file.Diagnostics.Add(new LanguageError(
@@ -1204,6 +1234,9 @@ namespace Ixen.Generators.Xnl
             region.Kind = RegionKind.ForEach;
             region.Declaration = declaration;
             region.Source = source;
+            region.KeyAt = region.Key == null || region.SourceAt < 0
+                ? -1
+                : file.Map.Find(region.Key, region.SourceAt + source.Length);
 
             return true;
         }
@@ -1873,15 +1906,16 @@ namespace Ixen.Generators.Xnl
                 return;
             }
 
+            int start = file.Map.Starts(param, parts)[0];
+
             if (file.CurrentRow != null)
             {
-                AddRowHandler(file.CurrentRow, nodeId, eventName, handler,
-                    XnlBindings.Qualify(parts[0].Text, file.ModelMembers));
+                AddRowHandler(file.CurrentRow, nodeId, eventName, handler, file.Qualify(parts[0].Text, start));
 
                 return;
             }
 
-            string expression = XnlBindings.Qualify(parts[0].Text, file.ModelMembers, XnlBindings.MODEL_FIELD);
+            string expression = file.Qualify(parts[0].Text, start, XnlBindings.MODEL_FIELD);
 
             file.ModelUses++;
 
@@ -1951,10 +1985,12 @@ namespace Ixen.Generators.Xnl
                 return false;
             }
 
+            int start = file.Map.Starts(param, parts)[0];
+
             if (file.CurrentRow != null)
             {
                 AddRowHandler(file.CurrentRow, nodeId, eventName, changed,
-                    $"{XnlBindings.Qualify(path, file.ModelMembers)} = " +
+                    $"{file.Qualify(path, start)} = " +
                     $"(({elementSymbol.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)})sender)" +
                     $".{propertyName}; " +
                     $"((global::{BOUND_MODEL_METADATA_NAME}){XnlBindings.MODEL_PARAMETER}).SetState()");
@@ -1962,7 +1998,7 @@ namespace Ixen.Generators.Xnl
                 return true;
             }
 
-            string target = XnlBindings.Qualify(path, file.ModelMembers, XnlBindings.MODEL_FIELD);
+            string target = file.Qualify(path, start, XnlBindings.MODEL_FIELD);
 
             file.ModelUses++;
 
@@ -1987,7 +2023,7 @@ namespace Ixen.Generators.Xnl
                 return;
             }
 
-            string expression = XnlBindings.BuildExpression(parts, file.ModelMembers);
+            string expression = file.Build(param, parts);
 
             file.Bind($"{nodeId}.{propertyName} = {expression};");
         }
@@ -2020,8 +2056,7 @@ namespace Ixen.Generators.Xnl
                 return;
             }
 
-            file.Bind($"{nodeId}.BindClasses(" +
-                $"{XnlBindings.BuildExpression(XnlBindings.Parse(param.Value), file.ModelMembers)});");
+            file.Bind($"{nodeId}.BindClasses({file.Build(param, XnlBindings.Parse(param.Value))});");
         }
 
         static void AddClasses(StringBuilder sb, string tabs, string nodeId, string value)

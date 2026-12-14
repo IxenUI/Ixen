@@ -16,6 +16,18 @@ namespace Ixen.Core.Language.Xnl
             return sites;
         }
 
+        internal static List<XnlBindingSite> Of(string content, XnlNodeParameter parameter)
+        {
+            var sites = new List<XnlBindingSite>();
+
+            if (content != null && parameter != null)
+            {
+                Collect(content, null, parameter, new XnlScopes(), sites);
+            }
+
+            return sites;
+        }
+
         private static void Walk(string content, XnlNode node, XnlScopes scopes, List<XnlBindingSite> sites)
         {
             if (!node.IsCode)
