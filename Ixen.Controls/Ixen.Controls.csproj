@@ -6,7 +6,7 @@
 		<Nullable>disable</Nullable>
 		<LangVersion>latest</LangVersion>
 		<PackageId>Ixen.Controls</PackageId>
-		<Description>Controls built on Ixen.Core, the way a component library sits on top of HTML and CSS.</Description>
+		<Description>The Ixen control library: buttons, fields, menus, dialogs, lists, grids, trees and more, written on Ixen.Core's public API and dressed by a token-driven theme.</Description>
 		<PackageTags>ixen;ui;controls</PackageTags>
 	</PropertyGroup>
 
