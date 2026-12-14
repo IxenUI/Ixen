@@ -113,6 +113,83 @@ namespace Ixen.Core.Language.Xnl
             return -1;
         }
 
+        internal static XnlCall CallAt(string expression)
+        {
+            if (string.IsNullOrEmpty(expression))
+            {
+                return null;
+            }
+
+            var openers = new List<int>();
+            var commas = new List<int>();
+
+            for (int i = 0; i < expression.Length; i++)
+            {
+                char c = expression[i];
+
+                if (c == '"' || c == '\'')
+                {
+                    int end = LiteralEnd(expression, i, expression.Length);
+
+                    if (end < 0)
+                    {
+                        break;
+                    }
+
+                    i = end;
+                    continue;
+                }
+
+                if (c == '(' || c == '[' || c == '{')
+                {
+                    openers.Add(i);
+                    commas.Add(0);
+                }
+                else if ((c == ')' || c == ']' || c == '}') && openers.Count > 0)
+                {
+                    openers.RemoveAt(openers.Count - 1);
+                    commas.RemoveAt(commas.Count - 1);
+                }
+                else if (c == ',' && commas.Count > 0)
+                {
+                    commas[commas.Count - 1]++;
+                }
+            }
+
+            for (int level = openers.Count - 1; level >= 0; level--)
+            {
+                int open = openers[level];
+
+                if (expression[open] != '(')
+                {
+                    continue;
+                }
+
+                int end = open;
+
+                while (end > 0 && char.IsWhiteSpace(expression[end - 1]))
+                {
+                    end--;
+                }
+
+                int start = end;
+
+                while (start > 0 && IsIdentifierPart(expression[start - 1]))
+                {
+                    start--;
+                }
+
+                if (start == end || !IsIdentifierStart(expression[start]))
+                {
+                    return null;
+                }
+
+                return new XnlCall(expression.Substring(start, end - start), start, open, commas[level]);
+            }
+
+            return null;
+        }
+
         internal static bool InLiteral(string text, int open, int limit)
         {
             for (int i = open + 1; i < limit; i++)
