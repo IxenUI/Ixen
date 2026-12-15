@@ -111,6 +111,8 @@ jobs:
       contents: read
 
     steps:
+      - uses: actions/checkout@v7
+
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 10.0.x
@@ -127,4 +129,6 @@ jobs:
           user: ${{ vars.NUGET_USER }}
 
       - name: push
-        run: dotnet nuget push "packages/*.nupkg" --api-key "${{ steps.login.outputs.NUGET_API_KEY }}" --source https://api.nuget.org/v3/index.json --skip-duplicate
+        env:
+          NUGET_API_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
+        run: bash ci/push-packages.sh packages "${GITHUB_REF_NAME#v}"
