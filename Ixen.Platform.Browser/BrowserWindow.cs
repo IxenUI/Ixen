@@ -7,6 +7,7 @@ using SkiaSharp;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Threading;
 
 namespace Ixen.Platform.Browser
 {
@@ -21,6 +22,7 @@ namespace Ixen.Platform.Browser
 
         private readonly BrowserClipboard _clipboard = new();
         private readonly BrowserNetwork _network = new();
+        private readonly IxenSynchronizationContext _context;
 
         private SKSurface _surface;
         private bool _textActive;
@@ -55,7 +57,8 @@ namespace Ixen.Platform.Browser
             _host = new IxenHost(ixenSurface, BrowserInterop.RequestFrame, _scheduler, _clipboard, SetCursor,
                 new BrowserImageSource(baseAddress));
 
-            IxenSynchronizationContext.Install(ixenSurface);
+            _context = IxenSynchronizationContext.Install(ixenSurface);
+            _scheduler.Entered = Enter;
 
             _accessibility = new BrowserAccessibility(ixenSurface);
 
@@ -72,6 +75,14 @@ namespace Ixen.Platform.Browser
         }
 
         internal IxenHost Host => _host;
+
+        internal void Enter()
+        {
+            if (SynchronizationContext.Current != _context)
+            {
+                SynchronizationContext.SetSynchronizationContext(_context);
+            }
+        }
 
         private void OnTitleChanged()
         {

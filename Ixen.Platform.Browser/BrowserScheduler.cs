@@ -10,11 +10,13 @@ namespace Ixen.Platform.Browser
         private readonly List<Action<long>> _frames = new();
         private readonly List<Action<long>> _delivering = new();
 
+        internal Action Entered;
+
         internal bool WantsFrames => _frames.Count > 0;
 
         public IDisposable Schedule(int delayMilliseconds, bool repeat, Action callback)
         {
-            var entry = new Entry(callback, repeat);
+            var entry = new Entry(this, callback, repeat);
             int delay = Math.Max(0, delayMilliseconds);
 
             entry.Timer = new Timer(_ => entry.Fire(), null, delay, repeat ? Math.Max(1, delay) : Timeout.Infinite);
@@ -69,14 +71,16 @@ namespace Ixen.Platform.Browser
 
         private sealed class Entry : IDisposable
         {
+            private readonly BrowserScheduler _owner;
             private readonly Action _callback;
             private readonly bool _repeat;
             private bool _cancelled;
 
             internal Timer Timer;
 
-            internal Entry(Action callback, bool repeat)
+            internal Entry(BrowserScheduler owner, Action callback, bool repeat)
             {
+                _owner = owner;
                 _callback = callback;
                 _repeat = repeat;
             }
@@ -93,6 +97,7 @@ namespace Ixen.Platform.Browser
                     Dispose();
                 }
 
+                _owner.Entered?.Invoke();
                 _callback();
             }
 
