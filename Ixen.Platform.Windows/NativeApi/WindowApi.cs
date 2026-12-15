@@ -24,6 +24,7 @@ namespace Ixen.Platform.Windows.NativeApi
         public delegate void OnTouchCallBack(int kind, int x, int y, int id);
         public delegate void OnThumbButtonCallBack(int id);
         public delegate void OnTrayCallBack(int kind, int x, int y);
+        public delegate int OnCloseCallBack();
 
         [DllImport(LIB_NAME, EntryPoint = "WA_CreateWindow", CallingConvention = CallingConvention.Cdecl)]
         public static extern IntPtr CreateWindow([MarshalAs(UnmanagedType.LPWStr)] string title, int width, int height);
@@ -132,7 +133,10 @@ namespace Ixen.Platform.Windows.NativeApi
         [DllImport(LIB_NAME, EntryPoint = "WA_RegisterTrayCallBack", CallingConvention = CallingConvention.Cdecl)]
         public static extern void RegisterTrayCallBack(IntPtr windowPtr, [MarshalAs(UnmanagedType.FunctionPtr)] OnTrayCallBack callback);
 
-        [DllImport(LIB_NAME, EntryPoint = "WA_SetTray", CallingConvention = CallingConvention.Cdecl, CharSet = CharSet.Unicode)]
+        [DllImport(LIB_NAME, EntryPoint = "WA_RegisterCloseCallBack", CallingConvention = CallingConvention.Cdecl)]
+        public static extern void RegisterCloseCallBack(IntPtr windowPtr, [MarshalAs(UnmanagedType.FunctionPtr)] OnCloseCallBack callback);
+
+        [DllImport(LIB_NAME, EntryPoint = "WA_SetTray",CallingConvention = CallingConvention.Cdecl, CharSet = CharSet.Unicode)]
         public static extern int SetTray(IntPtr windowPtr, int visible, IntPtr icon, [MarshalAs(UnmanagedType.LPWStr)] string tip);
 
         [DllImport(LIB_NAME, EntryPoint = "WA_NotifyTray", CallingConvention = CallingConvention.Cdecl, CharSet = CharSet.Unicode)]

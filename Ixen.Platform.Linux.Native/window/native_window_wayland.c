@@ -1097,7 +1097,10 @@ static void OnToplevelClose(void* data, struct xdg_toplevel* toplevel)
 
     WLWindow* window = data;
 
-    window->closed = 1;
+    if (NW_AllowsClose(&window->base))
+    {
+        window->closed = 1;
+    }
 }
 
 static const struct xdg_toplevel_listener TOPLEVEL_LISTENER =

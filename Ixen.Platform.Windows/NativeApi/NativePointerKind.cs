@@ -53,6 +53,12 @@ namespace Ixen.Platform.Windows.NativeApi
         Centered = 8
     }
 
+    internal enum NativeCloseKind
+    {
+        Requested = 0,
+        Forced = 1
+    }
+
     internal enum NativeDragKind
     {
         Over = 0,

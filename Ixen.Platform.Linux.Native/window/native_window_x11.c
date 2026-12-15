@@ -1532,7 +1532,11 @@ static void Dispatch(X11Window* window, XEvent* event)
         case ClientMessage:
             if ((Atom)event->xclient.data.l[0] == window->wmDelete)
             {
-                window->closed = 1;
+                if (NW_AllowsClose(&window->base))
+                {
+                    window->closed = 1;
+                }
+
                 break;
             }
 

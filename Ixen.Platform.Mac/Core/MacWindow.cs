@@ -36,6 +36,8 @@ namespace Ixen.Platform.Mac
         private readonly MacApi.OnSuspendCallBack _onSuspend;
         private readonly MacApi.OnPreferencesCallBack _onPreferences;
         private readonly MacApi.OnDragCallBack _onDrag;
+        private readonly MacApi.OnCloseCallBack _onClose;
+        private readonly MacWindowControl _control;
 
         private readonly IxenSurface _ixenSurface;
         private readonly IxenHost _host;
@@ -64,6 +66,7 @@ namespace Ixen.Platform.Mac
             _onSuspend = OnSuspend;
             _onPreferences = OnPreferences;
             _onDrag = OnDrag;
+            _onClose = OnClose;
 
             _windowPtr = MacApi.CreateWindow(_ixenSurface.Title ?? string.Empty,
                 _ixenSurface.InitOptions.Width, _ixenSurface.InitOptions.Height);
@@ -74,7 +77,8 @@ namespace Ixen.Platform.Mac
             }
 
             _ixenSurface.TitleChanged += OnTitleChanged;
-            _ixenSurface.Window = new MacWindowControl(() => _windowPtr, () => _ixenSurface.Post(CloseNow));
+            _control = new MacWindowControl(() => _windowPtr, () => _ixenSurface.Post(CloseNow));
+            _ixenSurface.Window = _control;
 
             SetIcon(_ixenSurface.InitOptions.Icon);
 
@@ -161,11 +165,14 @@ namespace Ixen.Platform.Mac
             MacApi.RegisterSuspendCallBack(_windowPtr, _onSuspend);
             MacApi.RegisterPreferencesCallBack(_windowPtr, _onPreferences);
             MacApi.RegisterDragCallBack(_windowPtr, _onDrag);
+            MacApi.RegisterCloseCallBack(_windowPtr, _onClose);
 
             _accessibility.Register();
 
             return MacApi.ShowWindow(_windowPtr);
         }
+
+        private int OnClose() => _host.AllowsClose(_control.AllowsClose) ? 1 : 0;
 
         private void OnPaint(int width, int height)
         {

@@ -51,6 +51,9 @@ namespace Ixen.Core.UT.Native
             { "IXEN_TRAY_SELECT", "Select" },
             { "IXEN_TRAY_MENU", "Menu" },
 
+            { "IXEN_CLOSE_REQUESTED", "Requested" },
+            { "IXEN_CLOSE_FORCED", "Forced" },
+
             { "IXEN_DRAG_OVER", "Over" },
             { "IXEN_DRAG_LEAVE", "Leave" },
 
@@ -114,7 +117,8 @@ namespace Ixen.Core.UT.Native
             { "_hitTestCallBack", "OnHitTestCallBack" },
             { "_touchCallBack", "OnTouchCallBack" },
             { "_thumbButtonCallBack", "OnThumbButtonCallBack" },
-            { "_trayCallBack", "OnTrayCallBack" }
+            { "_trayCallBack", "OnTrayCallBack" },
+            { "_closeCallBack", "OnCloseCallBack" }
         };
 
         private static readonly Dictionary<string, string> _returns
@@ -290,6 +294,7 @@ namespace Ixen.Core.UT.Native
             ReadEnum(kinds, "NativeProgressState", found);
             ReadEnum(kinds, "NativeThumbFlag", found);
             ReadEnum(kinds, "NativeTrayKind", found);
+            ReadEnum(kinds, "NativeCloseKind", found);
             ReadEnum(kinds, "NativeWindowStyle", found);
             ReadEnum(keys, "NativeKeyKind", found);
             ReadEnum(keys, "NativeImeKind", found);
@@ -359,6 +364,11 @@ namespace Ixen.Core.UT.Native
             if (define.StartsWith("IXEN_TRAY_", StringComparison.Ordinal))
             {
                 return "NativeTrayKind." + suffix;
+            }
+
+            if (define.StartsWith("IXEN_CLOSE_", StringComparison.Ordinal))
+            {
+                return "NativeCloseKind." + suffix;
             }
 
             if (define.StartsWith("IXEN_DRAG_", StringComparison.Ordinal))

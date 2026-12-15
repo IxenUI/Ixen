@@ -1,5 +1,6 @@
 using Ixen.Core;
 using Ixen.Core.Components;
+using Ixen.Platform.Windows.NativeApi;
 using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
@@ -101,7 +102,18 @@ namespace Ixen.Platform.Windows
 
         public void Restore() => ShowWindow(_handle(), SW_RESTORE);
 
-        public void Close() => PostMessage(_handle(), WM_CLOSE, IntPtr.Zero, IntPtr.Zero);
+        public void Close() => PostMessage(_handle(), WM_CLOSE, new IntPtr((int)NativeCloseKind.Forced), IntPtr.Zero);
+
+        public event EventHandler<WindowCloseEventArgs> CloseRequested;
+
+        internal bool AllowsClose()
+        {
+            var args = new WindowCloseEventArgs();
+
+            CloseRequested?.Invoke(this, args);
+
+            return !args.Cancel;
+        }
 
         internal void Sync()
         {

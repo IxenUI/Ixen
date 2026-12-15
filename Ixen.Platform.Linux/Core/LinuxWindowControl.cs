@@ -67,6 +67,17 @@ namespace Ixen.Platform.Linux
 
         public void Close() => _close();
 
+        public event EventHandler<WindowCloseEventArgs> CloseRequested;
+
+        internal bool AllowsClose()
+        {
+            var args = new WindowCloseEventArgs();
+
+            CloseRequested?.Invoke(this, args);
+
+            return !args.Cancel;
+        }
+
         internal void Sync()
         {
             IntPtr window = _handle();

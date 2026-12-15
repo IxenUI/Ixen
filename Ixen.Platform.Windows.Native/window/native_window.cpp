@@ -90,6 +90,9 @@
 #define IXEN_TRAY_SELECT 0
 #define IXEN_TRAY_MENU 1
 
+#define IXEN_CLOSE_REQUESTED 0
+#define IXEN_CLOSE_FORCED 1
+
 #define TRAY_MESSAGE (WM_APP + 1)
 #define TRAY_ID 1
 
@@ -2062,6 +2065,13 @@ LRESULT CALLBACK NativeWindow::Proc(UINT msg, WPARAM wParam, LPARAM lParam)
         break;
     case WM_GETOBJECT:
         return HandleGetObject(wParam, lParam);
+    case WM_CLOSE:
+        if (wParam != IXEN_CLOSE_FORCED && _closeCallBack != nullptr && _closeCallBack() == 0)
+        {
+            return 0;
+        }
+
+        break;
     case WM_DESTROY:
         return HandleDestroy();
     case WM_PAINT:

@@ -33,6 +33,7 @@ namespace Ixen.Platform.Linux
         private readonly LinuxApi.OnPreferencesCallBack _onPreferences;
         private readonly LinuxApi.OnDropCallBack _onDrop;
         private readonly LinuxApi.OnDragCallBack _onDrag;
+        private readonly LinuxApi.OnCloseCallBack _onClose;
         private static readonly char[] _dropSeparator = { '\n' };
         private bool _acceptsFiles;
         private LinuxWindowControl _control;
@@ -63,6 +64,7 @@ namespace Ixen.Platform.Linux
             _onPreferences = OnPreferences;
             _onDrop = OnDrop;
             _onDrag = OnDrag;
+            _onClose = OnClose;
 
             _windowPtr = LinuxApi.CreateWindow(_ixenSurface.Title ?? string.Empty,
                 _ixenSurface.InitOptions.Width, _ixenSurface.InitOptions.Height);
@@ -116,6 +118,8 @@ namespace Ixen.Platform.Linux
 
         public string Backend { get; }
 
+        private int OnClose() => _host.AllowsClose(_control.AllowsClose) ? 1 : 0;
+
         public int Show()
         {
             LinuxApi.RegisterPaintCallBack(_windowPtr, _onPaint);
@@ -126,6 +130,7 @@ namespace Ixen.Platform.Linux
             LinuxApi.RegisterPreferencesCallBack(_windowPtr, _onPreferences);
             LinuxApi.RegisterDropCallBack(_windowPtr, _onDrop);
             LinuxApi.RegisterDragCallBack(_windowPtr, _onDrag);
+            LinuxApi.RegisterCloseCallBack(_windowPtr, _onClose);
 
             _accessibility.Register();
 

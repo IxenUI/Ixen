@@ -8,7 +8,8 @@ namespace Ixen.Platform
         Pointer,
         Keyboard,
         Timer,
-        Posted
+        Posted,
+        Window
     }
 
     public class IxenErrorEventArgs : EventArgs

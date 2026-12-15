@@ -15,6 +15,7 @@ namespace Ixen.Platform.Mac.NativeApi
         public delegate void OnDropCallBack(int x, int y, [MarshalAs(UnmanagedType.LPUTF8Str)] string paths);
         public delegate void OnSuspendCallBack();
         public delegate void OnPreferencesCallBack();
+        public delegate int OnCloseCallBack();
         public delegate int OnDragCallBack(int kind, int x, int y, [MarshalAs(UnmanagedType.LPUTF8Str)] string paths);
         public delegate void OnTimerCallBack(long id);
         public delegate int OnAccessibilityCallBack(int identifier, int action, [MarshalAs(UnmanagedType.LPUTF8Str)] string value);
@@ -94,7 +95,10 @@ namespace Ixen.Platform.Mac.NativeApi
         [DllImport(LIB_NAME, EntryPoint = "WA_RegisterPreferencesCallBack", CallingConvention = CallingConvention.Cdecl)]
         public static extern void RegisterPreferencesCallBack(IntPtr windowPtr, [MarshalAs(UnmanagedType.FunctionPtr)] OnPreferencesCallBack callback);
 
-        [DllImport(LIB_NAME, EntryPoint = "WA_GetClipboardText", CallingConvention = CallingConvention.Cdecl)]
+        [DllImport(LIB_NAME, EntryPoint = "WA_RegisterCloseCallBack", CallingConvention = CallingConvention.Cdecl)]
+        public static extern void RegisterCloseCallBack(IntPtr windowPtr, [MarshalAs(UnmanagedType.FunctionPtr)] OnCloseCallBack callback);
+
+        [DllImport(LIB_NAME, EntryPoint = "WA_GetClipboardText",CallingConvention = CallingConvention.Cdecl)]
         public static extern IntPtr GetClipboardText();
 
         [DllImport(LIB_NAME, EntryPoint = "WA_SetClipboardText", CallingConvention = CallingConvention.Cdecl)]

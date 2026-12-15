@@ -18,6 +18,7 @@ namespace IxenMacNative
     typedef void (*SuspendCallBack)();
     typedef void (*PreferencesCallBack)();
     typedef int (*DragCallBack)(int kind, int x, int y, const char* paths);
+    typedef int (*CloseCallBack)();
 
     struct NativeWindow
     {
@@ -46,6 +47,7 @@ namespace IxenMacNative
         SuspendCallBack suspendCallBack;
         PreferencesCallBack preferencesCallBack;
         DragCallBack dragCallBack;
+        CloseCallBack closeCallBack;
 
         int hasTextRect;
         float textX;

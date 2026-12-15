@@ -302,6 +302,27 @@ function listen() {
 
     canvas.addEventListener('contextmenu', e => e.preventDefault());
 
+    window.addEventListener('dragover', e => {
+        if (!carriesFiles(e)) {
+            return;
+        }
+
+        e.preventDefault();
+        e.dataTransfer.dropEffect = e.target === canvas && exports.AcceptsFiles() ? 'copy' : 'none';
+    });
+
+    window.addEventListener('drop', e => {
+        if (!carriesFiles(e)) {
+            return;
+        }
+
+        e.preventDefault();
+
+        if (e.target === canvas && exports.AcceptsFiles()) {
+            dropFiles(e);
+        }
+    });
+
     for (const target of [canvas, editor, overlay]) {
         target.addEventListener('keydown', keydown);
         target.addEventListener('keyup', keyup);
@@ -779,6 +800,27 @@ export function historyGo(delta) {
 
 const files = new Map();
 let nextFile = 1;
+
+function carriesFiles(e) {
+    return e.dataTransfer !== null && Array.from(e.dataTransfer.types || []).includes('Files');
+}
+
+async function dropFiles(e) {
+    const [x, y] = point(e);
+    const list = Array.from(e.dataTransfer.files || []);
+    const dropped = [];
+
+    for (const file of list) {
+        const id = nextFile++;
+
+        files.set(id, { name: file.name, bytes: new Uint8Array(await file.arrayBuffer()) });
+        dropped.push([id, file.name, file.size]);
+    }
+
+    if (dropped.length > 0) {
+        exports.OnDropFiles(x, y, JSON.stringify(dropped));
+    }
+}
 
 export function pickFiles(accept, multiple) {
     return new Promise(resolve => {

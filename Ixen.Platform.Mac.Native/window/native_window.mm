@@ -982,6 +982,11 @@ static NSRect IxenClampFrame(NSRect frame, NSRect area)
     }
 }
 
+- (BOOL)windowShouldClose:(NSWindow*)sender
+{
+    return owner == nullptr || owner->closeCallBack == nullptr || owner->closeCallBack() != 0;
+}
+
 - (void)windowWillClose:(NSNotification*)notification
 {
     StopRunLoop();
@@ -1116,6 +1121,7 @@ namespace IxenMacNative
         result->suspendCallBack = nullptr;
         result->preferencesCallBack = nullptr;
         result->dragCallBack = nullptr;
+        result->closeCallBack = nullptr;
         result->hasTextRect = 0;
         result->metalLayer = nullptr;
         result->metalDevice = nullptr;

@@ -38,6 +38,7 @@ namespace IxenWindowsNative
         void (*_touchCallBack)(int, int, int, int) = nullptr;
         void (*_thumbButtonCallBack)(int) = nullptr;
         void (*_trayCallBack)(int, int, int) = nullptr;
+        int (*_closeCallBack)() = nullptr;
         void* _pixelsBuffer = nullptr;
         bool _extended = false;
         int _logicalWidth = 0;
@@ -159,6 +160,7 @@ namespace IxenWindowsNative
         int SetThumbButtons(int count, void** icons, const int* flags, const wchar_t* tips);
         int SetTaskbarProgress(int state, int completed, int total);
         void SetOnTrayCallBack(void __stdcall callback(int, int, int)) { _trayCallBack = callback; }
+        void SetOnCloseCallBack(int __stdcall callback()) { _closeCallBack = callback; }
         int SetTray(int visible, void* icon, const wchar_t* tip);
         int NotifyTray(const wchar_t* title, const wchar_t* text);
     };

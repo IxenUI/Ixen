@@ -153,6 +153,14 @@ void WA_RegisterPreferencesCallBack(NativeWindow* window, void callBack())
     }
 }
 
+void WA_RegisterCloseCallBack(NativeWindow* window, int callBack())
+{
+    if (window != nullptr)
+    {
+        window->closeCallBack = callBack;
+    }
+}
+
 void WA_SetTextInputRect(NativeWindow* window, int has, float x, float y, float width, float height)
 {
     SetNativeWindowTextRect(window, has, x, y, width, height);

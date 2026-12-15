@@ -34,6 +34,7 @@ namespace Ixen.Platform.Windows
         private readonly WindowsTray _tray;
         private readonly WindowsIconCache _iconCache;
         private readonly WindowApi.OnTrayCallBack _onTray;
+        private readonly WindowApi.OnCloseCallBack _onClose;
 
         private readonly UiaBridge _accessibility;
         private readonly NativeCursorImages _cursors = new();
@@ -65,6 +66,7 @@ namespace Ixen.Platform.Windows
             _onTouch = OnTouch;
             _onThumbButton = OnThumbButton;
             _onTray = OnTray;
+            _onClose = OnClose;
             _windowPtr = WindowApi.CreateWindow(_ixenSurface.Title ?? string.Empty, _ixenSurface.InitOptions.Width, _ixenSurface.InitOptions.Height);
 
             if (_windowPtr == IntPtr.Zero)
@@ -127,6 +129,7 @@ namespace Ixen.Platform.Windows
             WindowApi.RegisterTouchCallBack(_windowPtr, _onTouch);
             WindowApi.RegisterThumbButtonCallBack(_windowPtr, _onThumbButton);
             WindowApi.RegisterTrayCallBack(_windowPtr, _onTray);
+            WindowApi.RegisterCloseCallBack(_windowPtr, _onClose);
 
             return WindowApi.ShowWindow(_windowPtr);
         }
@@ -134,6 +137,8 @@ namespace Ixen.Platform.Windows
         private void OnThumbButton(int id) => _taskbar.Clicked(id);
 
         private void OnTray(int kind, int x, int y) => _tray.Raised(kind, x, y);
+
+        private int OnClose() => _host.AllowsClose(_window.AllowsClose) ? 1 : 0;
 
         private int OnHitTest(int x, int y)
         {
@@ -512,7 +517,8 @@ namespace Ixen.Platform.Windows
                 data.SaveTo(file);
             }
 
-            PostMessage(WindowApi.GetWindowHandle(_windowPtr), WM_CLOSE, IntPtr.Zero, IntPtr.Zero);
+            PostMessage(WindowApi.GetWindowHandle(_windowPtr), WM_CLOSE, new IntPtr((int)NativeCloseKind.Forced),
+                IntPtr.Zero);
         }
 
         private const uint WM_CLOSE = 0x0010;

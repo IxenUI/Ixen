@@ -239,6 +239,19 @@ void NW_RegisterPreferencesCallBack(NativeWindow* window, void callBack(void))
     }
 }
 
+void NW_RegisterCloseCallBack(NativeWindow* window, int callBack(void))
+{
+    if (window != NULL)
+    {
+        window->closeCallBack = callBack;
+    }
+}
+
+int NW_AllowsClose(NativeWindow* window)
+{
+    return window == NULL || window->closeCallBack == NULL || window->closeCallBack() != 0;
+}
+
 int NW_PreferenceFds(int* fds, int max)
 {
     return Portal_Fds(Portal_Get(), fds, max);

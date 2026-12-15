@@ -457,6 +457,29 @@ namespace Ixen.Platform
             }
         }
 
+        public bool AllowsClose(Func<bool> ask)
+        {
+            if (ask == null)
+            {
+                return true;
+            }
+
+            try
+            {
+                return ask();
+            }
+            catch (Exception error)
+            {
+                Fail(IxenErrorPhase.Window, error);
+
+                return true;
+            }
+            finally
+            {
+                RepaintIfDirty();
+            }
+        }
+
         public void TextInput(string text)
         {
             string filtered = WithoutControlCharacters(text);

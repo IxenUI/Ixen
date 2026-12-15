@@ -22,7 +22,14 @@ namespace Ixen.Platform.Browser
             options ??= new FilePickerOptions();
 
             string answer = await BrowserInterop.PickFiles(Accept(options), options.Multiple);
-            var picked = new List<string>();
+            IReadOnlyList<string> picked = Adopt(this, answer);
+
+            return picked.Count == 0 ? NOTHING : picked;
+        }
+
+        internal static IReadOnlyList<string> Adopt(BrowserFilePicker picker, string answer)
+        {
+            var adopted = new List<string>();
 
             using (JsonDocument document = JsonDocument.Parse(string.IsNullOrEmpty(answer) ? "[]" : answer))
             {
@@ -30,12 +37,16 @@ namespace Ixen.Platform.Browser
                 {
                     int id = file[0].GetInt32();
 
-                    _names[id] = file[1].GetString();
-                    picked.Add(LocationOf(id));
+                    if (picker != null)
+                    {
+                        picker._names[id] = file[1].GetString();
+                    }
+
+                    adopted.Add(LocationOf(id));
                 }
             }
 
-            return picked.Count == 0 ? NOTHING : picked;
+            return adopted;
         }
 
         public Task<string> OpenFolderAsync(FilePickerOptions options) => Task.FromResult<string>(null);

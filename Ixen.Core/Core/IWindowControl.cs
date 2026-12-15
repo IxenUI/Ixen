@@ -37,5 +37,7 @@ namespace Ixen.Core
         void Restore();
 
         void Close();
+
+        event EventHandler<WindowCloseEventArgs> CloseRequested;
     }
 }

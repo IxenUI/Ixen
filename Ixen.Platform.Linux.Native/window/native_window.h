@@ -110,6 +110,7 @@ int NW_PrefersReducedMotion(void);
 int NW_PrefersHighContrast(void);
 int NW_TextScale(void);
 void NW_RegisterPreferencesCallBack(NativeWindow* window, void callBack(void));
+void NW_RegisterCloseCallBack(NativeWindow* window, int callBack(void));
 int NW_PreferenceFds(int* fds, int max);
 void NW_PumpPreferences(NativeWindow* window);
 

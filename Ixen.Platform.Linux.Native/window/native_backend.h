@@ -50,7 +50,10 @@ struct NativeWindow
 {
     const NativeBackend* backend;
     void (*preferencesCallBack)(void);
+    int (*closeCallBack)(void);
 };
+
+int NW_AllowsClose(NativeWindow* window);
 
 extern const NativeBackend X11_Backend;
 extern const NativeBackend WL_Backend;

@@ -5,6 +5,7 @@ using Ixen.Core.Visual.Styles.Descriptors;
 using Ixen.Platform.Browser.Accessibility;
 using SkiaSharp;
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 
 namespace Ixen.Platform.Browser
@@ -203,6 +204,29 @@ namespace Ixen.Platform.Browser
         {
             _clipboard.Pasted(text);
             KeyDown(code, key, modifiers, false);
+        }
+
+        internal bool AcceptsFiles => _ixenSurface.AcceptsDrops;
+
+        internal void DropFiles(float x, float y, string files)
+        {
+            IReadOnlyList<string> dropped = BrowserFilePicker.Adopt(_ixenSurface.Files as BrowserFilePicker, files);
+
+            if (dropped.Count == 0)
+            {
+                return;
+            }
+
+            _accessibilityUrgent = true;
+
+            var paths = new string[dropped.Count];
+
+            for (int index = 0; index < paths.Length; index++)
+            {
+                paths[index] = dropped[index];
+            }
+
+            _host.PointerDrop(x, y, paths);
         }
 
         internal bool IsTextActive => _ixenSurface.FocusedElement is TextField focused && focused.IsEnabled;

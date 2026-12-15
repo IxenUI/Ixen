@@ -194,6 +194,11 @@ void WA_RegisterPreferencesCallBack(NativeWindow* window, void callBack(void))
     NW_RegisterPreferencesCallBack(window, callBack);
 }
 
+void WA_RegisterCloseCallBack(NativeWindow* window, int callBack(void))
+{
+    NW_RegisterCloseCallBack(window, callBack);
+}
+
 void WA_RegisterAccessibilityCallBack(NativeWindow* window, int callBack(int, int, const char*))
 {
     NW_RegisterAccessibilityCallBack(window, callBack);

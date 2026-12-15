@@ -56,6 +56,13 @@ namespace Ixen.Platform.Browser
         internal static void RepaintWhole() => BrowserWindow.Current?.RepaintWhole();
 
         [JSExport]
+        internal static bool AcceptsFiles() => BrowserWindow.Current != null && BrowserWindow.Current.AcceptsFiles;
+
+        [JSExport]
+        internal static void OnDropFiles(double x, double y, string files)
+            => BrowserWindow.Current?.DropFiles((float)x, (float)y, files);
+
+        [JSExport]
         internal static bool IsTextActive() => BrowserWindow.Current != null && BrowserWindow.Current.IsTextActive;
     }
 }

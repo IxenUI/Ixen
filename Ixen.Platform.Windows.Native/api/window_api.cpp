@@ -271,6 +271,14 @@ void WA_RegisterTrayCallBack(NativeWindow* window, void __stdcall callBack(int, 
     }
 }
 
+void WA_RegisterCloseCallBack(NativeWindow* window, int __stdcall callBack())
+{
+    if (window)
+    {
+        window->SetOnCloseCallBack(callBack);
+    }
+}
+
 int WA_SetTray(NativeWindow* window, int visible, void* icon, const wchar_t* tip)
 {
     return window ? window->SetTray(visible, icon, tip) : 0;

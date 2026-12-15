@@ -69,5 +69,16 @@ namespace Ixen.Platform.Mac
         }
 
         public void Close() => _close();
+
+        public event EventHandler<WindowCloseEventArgs> CloseRequested;
+
+        internal bool AllowsClose()
+        {
+            var args = new WindowCloseEventArgs();
+
+            CloseRequested?.Invoke(this, args);
+
+            return !args.Cancel;
+        }
     }
 }
