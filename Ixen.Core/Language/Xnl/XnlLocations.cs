@@ -51,6 +51,10 @@ namespace Ixen.Core.Language.Xnl
                 case XnlTokenType.PropertyValue:
                     return InValue(content, position, tokens, index);
 
+                case XnlTokenType.CodeRegionBegin:
+                case XnlTokenType.CodeStatement:
+                    return InHeader(content, position);
+
                 default:
                     return XnlLocation.None;
             }
@@ -168,6 +172,16 @@ namespace Ixen.Core.Language.Xnl
 
             return end > start
                 ? new XnlLocation(XnlLocationKind.ClassName, content.Substring(start, end - start), null, start, end - start, null)
+                : XnlLocation.None;
+        }
+
+        private static XnlLocation InHeader(string content, int position)
+        {
+            XnlCompletionContext located = XnlCompletions.InHeader(content, position);
+
+            return located.Kind == XnlCompletionKind.Binding
+                ? new XnlLocation(XnlLocationKind.Binding, content.Substring(located.SpanStart, located.SpanLength),
+                    null, located.SpanStart, located.SpanLength, located)
                 : XnlLocation.None;
         }
 

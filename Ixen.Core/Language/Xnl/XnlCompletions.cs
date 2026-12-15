@@ -7,6 +7,10 @@ namespace Ixen.Core.Language.Xnl
     {
         private const char CODE_MARKER = '@';
         private const string ELSE_KEYWORD = "else";
+        private const string FOREACH_KEYWORD = "foreach";
+        private const string IF_KEYWORD = "if";
+        private const string IN_KEYWORD = "in";
+        private const string KEY_KEYWORD = "key";
 
         private enum ScanState
         {
@@ -300,6 +304,191 @@ namespace Ixen.Core.Language.Xnl
 
             return next;
         }
+
+        internal static XnlCompletionContext InHeader(string content, int position)
+        {
+            if (content == null || position < 0 || position > content.Length)
+            {
+                return XnlCompletionContext.None;
+            }
+
+            int lineStart = position == 0 ? 0 : content.LastIndexOf('\n', position - 1) + 1;
+            int marker = content.IndexOf(CODE_MARKER, lineStart);
+
+            if (marker < 0 || marker >= position)
+            {
+                return XnlCompletionContext.None;
+            }
+
+            var scopes = new XnlScopes();
+
+            if (Scan(content, marker, scopes, out bool _, out string _, out int _, out int _) != ScanState.Text)
+            {
+                return XnlCompletionContext.None;
+            }
+
+            int next = SkipCodeRegion(content, marker, content.Length, out char terminator);
+
+            if (terminator == '\0' || position >= next)
+            {
+                return XnlCompletionContext.None;
+            }
+
+            int headerStart = marker + 1;
+            string header = content.Substring(headerStart, next - headerStart - 1);
+            int start = position;
+            int end = position;
+
+            while (start > headerStart && IsIdentifierChar(content[start - 1]))
+            {
+                start--;
+            }
+
+            while (end < next - 1 && IsIdentifierChar(content[end]))
+            {
+                end++;
+            }
+
+            if (end == start || XnlExpressions.InLiteral(content, headerStart - 1, start))
+            {
+                return XnlCompletionContext.None;
+            }
+
+            foreach (int[] range in HeaderExpressions(header, terminator))
+            {
+                int from = headerStart + range[0];
+                int to = headerStart + range[1];
+
+                if (start < from || end > to)
+                {
+                    continue;
+                }
+
+                if (range[2] == 1)
+                {
+                    scopes.Open(header);
+                }
+
+                return new XnlCompletionContext(XnlCompletionKind.Binding, null, null, start, end - start, NO_ITEMS,
+                    content.Substring(from, end - from), false, scopes.Lines);
+            }
+
+            return XnlCompletionContext.None;
+        }
+
+        private static List<int[]> HeaderExpressions(string header, char terminator)
+        {
+            var ranges = new List<int[]>();
+
+            if (terminator == ';')
+            {
+                int equals = header.IndexOf('=');
+
+                if (equals >= 0)
+                {
+                    ranges.Add(new[] { equals + 1, header.Length, 0 });
+                }
+
+                return ranges;
+            }
+
+            string trimmed = header.TrimStart();
+            int offset = header.Length - trimmed.Length;
+            bool isForEach = StartsWithWord(trimmed, FOREACH_KEYWORD);
+
+            if (!isForEach && !StartsWithWord(trimmed, IF_KEYWORD))
+            {
+                return ranges;
+            }
+
+            int open = header.IndexOf('(', offset);
+            int close = open < 0 ? -1 : MatchingParen(header, open);
+
+            if (close < 0)
+            {
+                return ranges;
+            }
+
+            if (!isForEach)
+            {
+                ranges.Add(new[] { open + 1, close, 0 });
+                return ranges;
+            }
+
+            int inAt = InKeyword(header, open + 1, close);
+
+            if (inAt < 0)
+            {
+                return ranges;
+            }
+
+            ranges.Add(new[] { inAt + IN_KEYWORD.Length, close, 0 });
+
+            int keyOpen = header.IndexOf('(', close + 1);
+            int keyClose = keyOpen < 0 ? -1 : MatchingParen(header, keyOpen);
+
+            if (keyClose > 0 && header.Substring(close + 1, keyOpen - close - 1).Trim() == KEY_KEYWORD)
+            {
+                ranges.Add(new[] { keyOpen + 1, keyClose, 1 });
+            }
+
+            return ranges;
+        }
+
+        private static int MatchingParen(string text, int open)
+        {
+            int depth = 0;
+
+            for (int i = open; i < text.Length; i++)
+            {
+                char c = text[i];
+
+                if (c == '"' || c == '\'')
+                {
+                    int literal = XnlExpressions.LiteralEnd(text, i, text.Length);
+
+                    if (literal < 0)
+                    {
+                        return -1;
+                    }
+
+                    i = literal;
+                    continue;
+                }
+
+                if (c == '(')
+                {
+                    depth++;
+                }
+                else if (c == ')' && --depth == 0)
+                {
+                    return i;
+                }
+            }
+
+            return -1;
+        }
+
+        private static int InKeyword(string text, int from, int to)
+        {
+            for (int i = from; i + IN_KEYWORD.Length <= to; i++)
+            {
+                if (string.CompareOrdinal(text, i, IN_KEYWORD, 0, IN_KEYWORD.Length) == 0
+                    && (i == 0 || !IsIdentifierChar(text[i - 1]))
+                    && (i + IN_KEYWORD.Length >= text.Length || !IsIdentifierChar(text[i + IN_KEYWORD.Length])))
+                {
+                    return i;
+                }
+            }
+
+            return -1;
+        }
+
+        private static bool StartsWithWord(string text, string word)
+            => text.StartsWith(word, StringComparison.Ordinal)
+                && (text.Length == word.Length || !IsIdentifierChar(text[word.Length]));
+
+        private static bool IsIdentifierChar(char c) => char.IsLetterOrDigit(c) || c == '_';
 
         private static int SkipCodeRegion(string content, int marker, int end, out char terminator)
         {

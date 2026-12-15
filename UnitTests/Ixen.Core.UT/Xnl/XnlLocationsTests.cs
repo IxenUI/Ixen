@@ -9,6 +9,30 @@ namespace Ixen.Core.UT.Xnl
     [TestClass]
     public class XnlLocationsTests
     {
+        [TestMethod]
+        public void AnIdentifierInARegionHeaderIsABindingWithItsScopes()
+        {
+            string view = "list {} [\n\t@var limit = Count + 1;\n\t@foreach (var item in Albums) key (item.Id) {\n\t\trow {}\n\t@}\n\t@if (Shown && limit > 0) {\n\t\tbox {}\n\t@}\n]";
+
+            XnlLocation source = XnlLocations.At(view, view.IndexOf("Albums") + 2);
+            XnlLocation key = XnlLocations.At(view, view.IndexOf("item.Id") + 6);
+            XnlLocation condition = XnlLocations.At(view, view.IndexOf("Shown") + 5);
+            XnlLocation initializer = XnlLocations.At(view, view.IndexOf("Count"));
+            XnlLocation declaration = XnlLocations.At(view, view.IndexOf("var item") + 5);
+
+            Assert.AreEqual(XnlLocationKind.Binding, source.Kind);
+            Assert.AreEqual("Albums", source.Name);
+            Assert.AreEqual(" Albums", source.Binding.Expression);
+            Assert.AreEqual(1, source.Binding.Scopes.Count);
+            Assert.AreEqual("Id", key.Name);
+            Assert.AreEqual("item.Id", key.Binding.Expression);
+            Assert.AreEqual("foreach (var item in Albums) {", key.Binding.Scopes.Last());
+            Assert.AreEqual("Shown", condition.Name);
+            Assert.AreEqual("Shown", condition.Binding.Expression);
+            Assert.AreEqual("Count", initializer.Name);
+            Assert.AreEqual(XnlLocationKind.None, declaration.Kind);
+        }
+
         private static XnlLocation At(string content)
         {
             int caret = content.IndexOf('|');

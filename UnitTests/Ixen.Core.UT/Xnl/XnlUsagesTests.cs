@@ -47,5 +47,33 @@ namespace Ixen.Core.UT.Xnl
             Assert.AreEqual(view.IndexOf("Button"), types.Single().SpanStart);
             Assert.AreEqual(view.IndexOf("title"), names.Single().SpanStart);
         }
+
+        [TestMethod]
+        public void ACaptionNamesItsTargetByElementName()
+        {
+            string view = "box {} [\n\tcaption { label-for: \"title\" text: \"title\" }\n\ttitle<TextField> {}\n]";
+
+            var names = XnlUsages.In(view, new XnlLocation(XnlLocationKind.ElementName, "title", null, 0, 0, null));
+
+            CollectionAssert.AreEqual(
+                new[] { view.IndexOf("title\""), view.LastIndexOf("title<") },
+                names.Select(n => n.SpanStart).ToArray());
+        }
+
+        [TestMethod]
+        public void ASheetUsesASelectorInEveryRuleThatNamesIt()
+        {
+            string sheet = ".tall { width: 1px }\ncard:hover {\n\t> .tall:not(.wide) { height: 2px }\n\ttitle { anchor: card }\n}\n.tall-ish, #tall, row:nth-child(2n) { width: 3px }";
+
+            var classes = XnlUsages.InSheet(sheet, new XnlLocation(XnlLocationKind.ClassName, "tall", null, 0, 0, null));
+            var cards = XnlUsages.InSheet(sheet, new XnlLocation(XnlLocationKind.ElementName, "card", null, 0, 0, null));
+            var types = XnlUsages.InSheet(sheet, new XnlLocation(XnlLocationKind.ElementType, "tall", null, 0, 0, null));
+            var n = XnlUsages.InSheet(sheet, new XnlLocation(XnlLocationKind.ElementName, "n", null, 0, 0, null));
+
+            CollectionAssert.AreEqual(new[] { 1, sheet.IndexOf(".tall:not") + 1 }, classes.Select(c => c.SpanStart).ToArray());
+            CollectionAssert.AreEqual(new[] { sheet.IndexOf("card:"), sheet.IndexOf("card }") }, cards.Select(c => c.SpanStart).ToArray());
+            Assert.AreEqual(sheet.IndexOf("#tall") + 1, types.Single().SpanStart);
+            Assert.AreEqual(0, n.Count);
+        }
     }
 }
