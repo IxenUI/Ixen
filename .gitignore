@@ -6,6 +6,7 @@
 *.user
 *.sln.docstates
 .vs/
+.claude/
 
 # Build results
 
