@@ -80,7 +80,7 @@ namespace Ixen.Core.Visual
                     return null;
                 }
 
-                for (VisualElement scope = Parent; scope != null; scope = scope.Parent)
+                for (VisualElement scope = this; scope != null; scope = scope.Parent)
                 {
                     VisualElement found = scope.FindByName(LabelFor);
 

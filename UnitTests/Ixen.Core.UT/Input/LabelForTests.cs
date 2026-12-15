@@ -187,6 +187,27 @@ namespace Ixen.Core.UT.Input
         }
 
         [TestMethod]
+        public void RepeatedRowsWrappingTheirBoxEachClickTheirOwn()
+        {
+            var rows = new List<VisualElement>();
+
+            for (int i = 0; i < 3; i++)
+            {
+                VisualElement row = Group("row" + i);
+                row.LabelFor = "box";
+                Box(row, "box");
+                Box(row, "caption" + i, "file " + i);
+                rows.Add(row);
+            }
+
+            Click(rows[2].ChildElements[1]);
+
+            CollectionAssert.AreEqual(new[] { "caption2", "box" }, _clicks);
+            Assert.AreSame(rows[2].ChildElements[0], rows[2].LabelTarget,
+                "a row wrapping its box means the box inside it, not the first one of the list");
+        }
+
+        [TestMethod]
         public void TheTargetIsNamedByTheLabelAndTheLabelIsNotReadTwice()
         {
             VisualElement target = Box(_root, "target");
