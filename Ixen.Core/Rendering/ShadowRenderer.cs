@@ -34,6 +34,10 @@ namespace Ixen.Core.Rendering
                     element.Y + shadow.OffsetY - spread,
                     element.ActualWidth + spread * 2,
                     element.ActualHeight + spread * 2,
+                    element.X,
+                    element.Y,
+                    element.ActualWidth,
+                    element.ActualHeight,
                     radius,
                     shadow.Blur,
                     context.ColorOf(shadow.Color));

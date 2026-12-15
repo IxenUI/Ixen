@@ -100,6 +100,39 @@ namespace Ixen.Core.UT.Rendering
         }
 
         [TestMethod]
+        public void ATranslucentElementDoesNotShowItsShadowThrough()
+        {
+            _card.Styles.Background = new BackgroundStyleDescriptor { Color = "#40000000" };
+            Shadow(4, 4, 8, "#FF000000");
+
+            using (SKBitmap rendered = Render())
+            {
+                int inside = Grey(rendered, LEFT + BOX / 2, TOP + BOX / 2);
+
+                Assert.IsTrue(inside > 180, $"only the quarter-black background tints the inside, read {inside}");
+                Assert.IsTrue(Grey(rendered, LEFT + BOX / 2, TOP + BOX + 3) < 200,
+                    "while the shadow still falls outside");
+            }
+        }
+
+        [TestMethod]
+        public void ARoundedTranslucentElementDoesNotShowItsShadowThroughEither()
+        {
+            _card.Styles.Background = new BackgroundStyleDescriptor { Color = "#40000000" };
+            _card.Styles.CornerRadius = new CornerRadiusStyleDescriptor { TopLeft = 12, TopRight = 12, BottomRight = 12, BottomLeft = 12 };
+            Shadow(0, 0, 12, "#FF000000");
+
+            using (SKBitmap rendered = Render())
+            {
+                int inside = Grey(rendered, LEFT + BOX / 2, TOP + BOX / 2);
+
+                Assert.IsTrue(inside > 180, $"the rounded box is cut out of its shadow too, read {inside}");
+                Assert.IsTrue(Grey(rendered, LEFT + BOX / 2, TOP - 3) < 200,
+                    "and the shadow shows around it");
+            }
+        }
+
+        [TestMethod]
         public void TheOffsetDecidesWhichSideItFallsOn()
         {
             Shadow(-8, 0, 0, "#80000000");

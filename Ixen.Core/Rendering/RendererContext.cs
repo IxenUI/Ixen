@@ -797,6 +797,7 @@ namespace Ixen.Core.Rendering
         }
 
         internal void DrawShadow(float x, float y, float width, float height,
+            float boxX, float boxY, float boxWidth, float boxHeight,
             CornerRadiusStyleDescriptor radius, float blur, Color color)
         {
             if (width <= 0 || height <= 0)
@@ -808,13 +809,32 @@ namespace Ixen.Core.Rendering
 
             _shadowPaint.Color = color.SKColor;
 
-            if (radius != null && radius.HasRadius)
+            bool rounded = radius != null && radius.HasRadius;
+
+            SKCanvas.Save();
+
+            if (boxWidth > 0 && boxHeight > 0)
             {
-                SKCanvas.DrawRoundRect(BuildRoundRect(x, y, width, height, radius), _shadowPaint);
-                return;
+                if (rounded)
+                {
+                    SKCanvas.ClipRoundRect(BuildRoundRect(boxX, boxY, boxWidth, boxHeight, radius), SKClipOperation.Difference, true);
+                }
+                else
+                {
+                    SKCanvas.ClipRect(new SKRect(boxX, boxY, boxX + boxWidth, boxY + boxHeight), SKClipOperation.Difference, true);
+                }
             }
 
-            SKCanvas.DrawRect(x, y, width, height, _shadowPaint);
+            if (rounded)
+            {
+                SKCanvas.DrawRoundRect(BuildRoundRect(x, y, width, height, radius), _shadowPaint);
+            }
+            else
+            {
+                SKCanvas.DrawRect(x, y, width, height, _shadowPaint);
+            }
+
+            SKCanvas.Restore();
         }
 
         internal void FillQuad(float x1, float y1, float x2, float y2, float x3, float y3,
