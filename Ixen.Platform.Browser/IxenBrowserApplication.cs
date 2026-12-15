@@ -27,6 +27,7 @@ namespace Ixen.Platform.Browser
 
             await JSHost.ImportAsync(BrowserInterop.MODULE, new Uri(baseAddress, SCRIPT).ToString());
 
+            BrowserModules.Initialize(surface);
             BrowserFonts.RegisterDefault();
 
             var window = new BrowserWindow(surface, baseAddress);
