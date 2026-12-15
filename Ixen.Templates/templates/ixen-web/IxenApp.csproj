@@ -9,9 +9,9 @@
 	</PropertyGroup>
 
 	<ItemGroup>
-		<PackageReference Include="Ixen.Platform.Browser" Version="0.1.0-alpha.3" />
-		<PackageReference Include="Ixen.Controls" Version="0.1.0-alpha.3" />
-		<PackageReference Include="Ixen.Generators" Version="0.1.0-alpha.3" />
+		<PackageReference Include="Ixen.Platform.Browser" Version="0.1.0-alpha.4" />
+		<PackageReference Include="Ixen.Controls" Version="0.1.0-alpha.4" />
+		<PackageReference Include="Ixen.Generators" Version="0.1.0-alpha.4" />
 	</ItemGroup>
 
 </Project>

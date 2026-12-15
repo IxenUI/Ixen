@@ -31,8 +31,8 @@
     "IxenVersion": {
       "type": "parameter",
       "datatype": "string",
-      "defaultValue": "0.1.0-alpha.3",
-      "replaces": "0.1.0-alpha.3",
+      "defaultValue": "0.1.0-alpha.4",
+      "replaces": "0.1.0-alpha.4",
       "description": "The version of the Ixen packages to reference."
     },
     "HttpPort": {
