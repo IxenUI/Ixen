@@ -13,11 +13,14 @@ namespace Ixen.Core.Rendering
     {
         private const long DEFAULT_BUDGET = 64 * 1024 * 1024;
         private const int MAX_DIVISOR = 8;
+        private const int SMALL_TILE = 128;
+        private const long LARGE_TILE = 4 * 1024 * 1024;
 
         private sealed class Entry
         {
             internal SKBitmap Bitmap;
             internal SKPaint Tile;
+            internal ScaledTile Scaled;
             internal long Bytes;
             internal long Stamp;
             internal int NaturalWidth;
@@ -35,6 +38,8 @@ namespace Ixen.Core.Rendering
             internal bool Dormant;
             internal CancellationTokenSource Cancellation;
         }
+
+        private static readonly SKSamplingOptions _smooth = new SKSamplingOptions(SKFilterMode.Linear);
 
         private const int NOT_DRAWN = int.MaxValue;
 
@@ -205,11 +210,10 @@ namespace Ixen.Core.Rendering
                 return;
             }
 
+            DropTile(entry);
+
             _bytes -= entry.Bytes;
 
-            entry.Tile?.Shader?.Dispose();
-            entry.Tile?.Dispose();
-            entry.Tile = null;
             entry.Bitmap?.Dispose();
 
             entry.Bitmap = decoded;
@@ -247,11 +251,10 @@ namespace Ixen.Core.Rendering
                 return;
             }
 
+            DropTile(entry);
+
             _bytes -= entry.Bytes;
 
-            entry.Tile?.Shader?.Dispose();
-            entry.Tile?.Dispose();
-            entry.Tile = null;
             entry.Bitmap?.Dispose();
 
             entry.Bitmap = drawn;
@@ -365,11 +368,86 @@ namespace Ixen.Core.Rendering
             entry.Tile = new SKPaint
             {
                 IsAntialias = false,
-                Shader = entry.Bitmap.ToShader(SKShaderTileMode.Repeat, SKShaderTileMode.Repeat)
+                Shader = TileShader(entry, SKSamplingOptions.Default)
             };
 
             return entry.Tile;
         }
+
+        private static SKShader TileShader(Entry entry, SKSamplingOptions sampling)
+            => entry.Bitmap.ToShader(SKShaderTileMode.Repeat, SKShaderTileMode.Repeat, sampling,
+                SKMatrix.CreateScale((float)entry.NaturalWidth / entry.Bitmap.Width,
+                    (float)entry.NaturalHeight / entry.Bitmap.Height));
+
+        internal ScaledTile GetScaledTile(string name, float scale)
+        {
+            Entry entry = Touch(name);
+
+            if (entry == null)
+            {
+                return null;
+            }
+
+            Pixels(name, entry, entry.NaturalWidth * scale, entry.NaturalHeight * scale);
+
+            if (entry.Bitmap == null)
+            {
+                return null;
+            }
+
+            if (entry.Scaled != null && entry.Scaled.Scale == scale)
+            {
+                return entry.Scaled;
+            }
+
+            DropScaled(entry);
+
+            float stepX = Repeated(entry.NaturalWidth * scale);
+            float stepY = Repeated(entry.NaturalHeight * scale);
+
+            int width = (int)Math.Ceiling(stepX);
+            int height = (int)Math.Ceiling(stepY);
+
+            if ((long)width * height > LARGE_TILE)
+            {
+                return null;
+            }
+
+            var info = new SKImageInfo(width, height, SKImageInfo.PlatformColorType,
+                entry.Bitmap.AlphaType == SKAlphaType.Opaque ? SKAlphaType.Opaque : SKAlphaType.Premul);
+
+            using (SKSurface surface = SKSurface.Create(info))
+            {
+                if (stepX == entry.NaturalWidth * scale && stepY == entry.NaturalHeight * scale)
+                {
+                    surface.Canvas.DrawBitmap(entry.Bitmap, new SKRect(0, 0, width, height), _smooth);
+                }
+                else
+                {
+                    Repeat(entry, scale, surface.Canvas);
+                }
+
+                entry.Scaled = new ScaledTile(surface.Snapshot(), scale, stepX, stepY);
+            }
+
+            _bytes += entry.Scaled.Bytes;
+            entry.Bytes += entry.Scaled.Bytes;
+
+            return entry.Scaled;
+        }
+
+        private static void Repeat(Entry entry, float scale, SKCanvas canvas)
+        {
+            using (SKShader shader = TileShader(entry, _smooth))
+            using (var paint = new SKPaint { Shader = shader, BlendMode = SKBlendMode.Src })
+            {
+                canvas.Scale(scale);
+                canvas.DrawPaint(paint);
+            }
+        }
+
+        private static float Repeated(float size)
+            => size >= SMALL_TILE ? size : size * (float)Math.Ceiling(SMALL_TILE / size);
 
         public bool TryMeasure(string source, out float width, out float height)
         {
@@ -465,12 +543,11 @@ namespace Ixen.Core.Rendering
 
             if (pixelsOnly)
             {
+                DropTile(entry);
+
                 _bytes -= entry.Bitmap.ByteCount;
                 entry.Bytes -= entry.Bitmap.ByteCount;
 
-                entry.Tile?.Shader?.Dispose();
-                entry.Tile?.Dispose();
-                entry.Tile = null;
                 entry.Bitmap.Dispose();
                 entry.Bitmap = null;
                 entry.Divisor = 0;
@@ -488,7 +565,31 @@ namespace Ixen.Core.Rendering
         {
             entry.Tile?.Shader?.Dispose();
             entry.Tile?.Dispose();
+            entry.Scaled?.Image.Dispose();
             entry.Bitmap?.Dispose();
+        }
+
+        private void DropTile(Entry entry)
+        {
+            entry.Tile?.Shader?.Dispose();
+            entry.Tile?.Dispose();
+            entry.Tile = null;
+
+            DropScaled(entry);
+        }
+
+        private void DropScaled(Entry entry)
+        {
+            if (entry.Scaled == null)
+            {
+                return;
+            }
+
+            _bytes -= entry.Scaled.Bytes;
+            entry.Bytes -= entry.Scaled.Bytes;
+
+            entry.Scaled.Image.Dispose();
+            entry.Scaled = null;
         }
 
         private void Start(IAsyncImageSource source, string name, Entry waiting)

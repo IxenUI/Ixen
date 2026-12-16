@@ -1370,6 +1370,11 @@ namespace Ixen.Core.Visual
                 return;
             }
 
+            if (HoldsAlready(offset, removeCount, insert))
+            {
+                return;
+            }
+
             if (removeCount > 0)
             {
                 Children.RemoveRange(offset, removeCount);
@@ -1382,6 +1387,24 @@ namespace Ixen.Core.Visual
 
             ComputeChildrenIndexes();
             InvalidateLayout();
+        }
+
+        private bool HoldsAlready(int offset, int count, List<VisualElement> wanted)
+        {
+            if (count != (wanted?.Count ?? 0))
+            {
+                return false;
+            }
+
+            for (int index = 0; index < count; index++)
+            {
+                if (!ReferenceEquals(Children[offset + index], wanted[index]))
+                {
+                    return false;
+                }
+            }
+
+            return true;
         }
 
         public void InsertChild(int index, VisualElement element)

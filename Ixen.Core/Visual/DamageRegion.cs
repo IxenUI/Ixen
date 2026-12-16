@@ -2,7 +2,7 @@ namespace Ixen.Core.Visual
 {
     internal sealed class DamageRegion
     {
-        internal const int MAX_RECTS = 4;
+        internal const int MAX_RECTS = 32;
 
         private readonly float[] _lefts = new float[MAX_RECTS];
         private readonly float[] _tops = new float[MAX_RECTS];

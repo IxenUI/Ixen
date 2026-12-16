@@ -5,6 +5,7 @@ using Ixen.Core.Visual.Classes;
 using Ixen.Core.Visual.Styles.Descriptors;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using SkiaSharp;
+using System.Collections.Generic;
 
 namespace Ixen.Core.UT.Rendering
 {
@@ -274,11 +275,13 @@ namespace Ixen.Core.UT.Rendering
         [TestMethod]
         public void ManyScatteredRepaintsStillCoverEveryOne()
         {
-            var boxes = new VisualElement[8];
+            var boxes = new VisualElement[DamageRegion.MAX_RECTS + 8];
 
             for (int i = 0; i < boxes.Length; i++)
             {
-                boxes[i] = Box("scattered" + i, 10 + i * 45, (i % 2) * 200 + 10, "#2F9E44");
+                boxes[i] = Box("scattered" + i, 5 + i % 10 * 39, 5 + i / 10 * 59, "#2F9E44");
+                boxes[i].Styles.Width.Value = 20;
+                boxes[i].Styles.Height.Value = 20;
                 _root.AddChild(boxes[i]);
             }
 
@@ -286,7 +289,7 @@ namespace Ixen.Core.UT.Rendering
 
             for (int i = 0; i < boxes.Length; i++)
             {
-                Mark(15 + i * 45, (i % 2) * 200 + 15);
+                Mark(12 + i % 10 * 39, 12 + i / 10 * 59);
                 _surface.InvalidateVisual(boxes[i]);
             }
 
@@ -294,7 +297,7 @@ namespace Ixen.Core.UT.Rendering
 
             for (int i = 0; i < boxes.Length; i++)
             {
-                Assert.IsFalse(Survived(15 + i * 45, (i % 2) * 200 + 15),
+                Assert.IsFalse(Survived(12 + i % 10 * 39, 12 + i / 10 * 59),
                     "more repaints than rectangles merge, and none is left out: box " + i);
             }
         }
@@ -1038,6 +1041,101 @@ namespace Ixen.Core.UT.Rendering
                 "and rounding alone still left 703 of them, because an antialiased edge bleeds "
                 + "a pixel past the box it belongs to. The region is grown by one unit as well, "
                 + "which takes it to one pixel over a seventy-frame run on the demo.");
+        }
+
+        private VisualElement Layer(Visibility visibility, float size)
+        {
+            var layer = Box("layer", 150, 100, "#2F9E44");
+
+            layer.Styles.Layout = new LayoutStyleDescriptor { Type = LayoutType.Fixed };
+            layer.Styles.Width.Value = size;
+            layer.Styles.Height.Value = size;
+            layer.Styles.Visibility = new VisibilityStyleDescriptor { Value = visibility };
+
+            return layer;
+        }
+
+        [TestMethod]
+        public void AnEmptyLayerBelowWhatChangedDoesNotRepaintTheWindow()
+        {
+            _near.AddChild(Layer(Visibility.Visible, 0));
+            Frame();
+
+            Mark(200, 150);
+
+            _near.Invalidate();
+            Frame();
+
+            Assert.IsTrue(Survived(200, 150),
+                "a tooltip is a layer of no size clipped to the viewport: it paints nothing, so a change "
+                + "on its target repaints the target");
+        }
+
+        [TestMethod]
+        public void NorDoesAHiddenLayerRepaintTheRoomItWouldTake()
+        {
+            VisualElement layer = Layer(Visibility.Hidden, 60);
+
+            layer.AddChild(Box("inside", 18, 18, "#E8590C"));
+            _near.AddChild(layer);
+            Frame();
+
+            Mark(72, 72);
+
+            _near.Invalidate();
+            Frame();
+
+            Assert.IsTrue(Survived(72, 72), "neither the hidden layer nor what it holds is on screen");
+        }
+
+        [TestMethod]
+        public void ALayerShownIsPaintedAndOneHiddenIsWipedAway()
+        {
+            VisualElement layer = Layer(Visibility.Hidden, 60);
+
+            _near.AddChild(layer);
+            Frame();
+
+            SKColor ground = _bitmap.GetPixel(72, 72);
+
+            layer.Styles.Visibility = new VisibilityStyleDescriptor { Value = Visibility.Visible };
+            layer.Invalidate();
+            Frame();
+
+            Assert.AreEqual(new SKColor(0x2F, 0x9E, 0x44), _bitmap.GetPixel(72, 72));
+            Assert.AreNotEqual(ground, _bitmap.GetPixel(72, 72));
+
+            layer.Styles.Visibility = new VisibilityStyleDescriptor { Value = Visibility.Hidden };
+            layer.Invalidate();
+            Frame();
+
+            Assert.AreEqual(ground, _bitmap.GetPixel(72, 72), "what it covered is painted again");
+        }
+
+        [TestMethod]
+        public void PuttingTheSameChildrenBackRepaintsNothing()
+        {
+            Mark(200, 150);
+            Mark(30, 30);
+
+            _root.SpliceChildren(0, 2, new List<VisualElement> { _near, _far });
+            Frame();
+
+            Assert.IsTrue(Survived(200, 150),
+                "a keyed loop splices its rows at every SetState: the same rows in the same order are no change");
+            Assert.IsTrue(Survived(30, 30));
+        }
+
+        [TestMethod]
+        public void PuttingThemBackInAnotherOrderDoesRepaint()
+        {
+            Mark(30, 30);
+
+            _root.SpliceChildren(0, 2, new List<VisualElement> { _far, _near });
+            Frame();
+
+            Assert.IsFalse(Survived(30, 30), "the order is what decides who covers whom");
+            Assert.AreSame(_far, _root.Children[0]);
         }
     }
 }

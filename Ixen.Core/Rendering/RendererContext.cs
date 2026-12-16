@@ -375,6 +375,66 @@ namespace Ixen.Core.Rendering
             SKCanvas.DrawBitmap(bitmap, new SKRect(x, y, x + width, y + height), shrinking ? _shrinking : _sampling, _imagePaint);
         }
 
+        internal bool IsOnlyScaled
+        {
+            get
+            {
+                SKMatrix matrix = SKCanvas.TotalMatrix;
+
+                return matrix.SkewX == 0 && matrix.SkewY == 0 && matrix.Persp0 == 0 && matrix.Persp1 == 0
+                    && matrix.ScaleX == Scale && matrix.ScaleY == Scale;
+            }
+        }
+
+        internal bool TileImage(ScaledTile tile, float x, float y, float width, float height,
+            float phaseX = 0, float phaseY = 0)
+        {
+            if (tile == null)
+            {
+                return false;
+            }
+
+            if (width <= 0 || height <= 0)
+            {
+                return true;
+            }
+
+            SKMatrix matrix = SKCanvas.TotalMatrix;
+
+            SKCanvas.Save();
+            SKCanvas.ClipRect(new SKRect(x, y, x + width, y + height), SKClipOperation.Intersect, false);
+
+            SKRectI seen = SKCanvas.DeviceClipBounds;
+            float originX = matrix.TransX + (x + phaseX) * Scale;
+            float originY = matrix.TransY + (y + phaseY) * Scale;
+            int firstColumn = (int)Math.Floor((seen.Left - originX) / tile.StepX);
+            int firstRow = (int)Math.Floor((seen.Top - originY) / tile.StepY);
+
+            SKCanvas.ResetMatrix();
+
+            for (int row = firstRow; Snap(originY, row, tile.StepY) < seen.Bottom; row++)
+            {
+                float top = Snap(originY, row, tile.StepY);
+                float bottom = Snap(originY, row + 1, tile.StepY);
+
+                for (int column = firstColumn; Snap(originX, column, tile.StepX) < seen.Right; column++)
+                {
+                    float left = Snap(originX, column, tile.StepX);
+                    float right = Snap(originX, column + 1, tile.StepX);
+
+                    SKCanvas.DrawImage(tile.Image, new SKRect(0, 0, right - left, bottom - top),
+                        new SKRect(left, top, right, bottom), SKSamplingOptions.Default);
+                }
+            }
+
+            SKCanvas.Restore();
+
+            return true;
+        }
+
+        private static float Snap(float origin, int index, float step)
+            => (float)Math.Floor(origin + index * step + 0.5f);
+
         internal void TileImage(SKPaint tile, float x, float y, float width, float height,
             float phaseX = 0, float phaseY = 0)
         {

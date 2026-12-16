@@ -890,18 +890,20 @@ namespace Ixen.Core
             AddDamage(element);
         }
 
-        private void DamageLayout(VisualElement element, VisualElement filtered)
+        private void DamageLayout(VisualElement element, VisualElement filtered, bool hidden = false)
         {
             if (element.HasFilter || element.HasBackdropFilter)
             {
                 filtered = element;
             }
 
-            DamageElement(element, filtered);
+            hidden = element.IsHidden || (hidden && !element.IsOverlay);
+
+            DamageElement(element, filtered, hidden);
 
             foreach (VisualElement child in element.Children)
             {
-                DamageLayout(child, filtered);
+                DamageLayout(child, filtered, hidden);
             }
 
             if (!element.HasChrome)
@@ -911,11 +913,11 @@ namespace Ixen.Core
 
             foreach (VisualElement chrome in element.Chrome)
             {
-                DamageLayout(chrome, filtered);
+                DamageLayout(chrome, filtered, hidden);
             }
         }
 
-        private void DamageElement(VisualElement element, VisualElement filtered)
+        private void DamageElement(VisualElement element, VisualElement filtered, bool hidden)
         {
             bool repaint = element.NeedsRepaint;
 
@@ -934,7 +936,7 @@ namespace Ixen.Core
 
             DimensionalElement clip = element.Clip;
 
-            if (element.StylesHandlers != null && clip != null && !clip.IsVoidOrInvalid)
+            if (element.StylesHandlers != null && clip != null && !clip.IsVoidOrInvalid && !hidden)
             {
                 visible = PaintBounds(element, PaintMargin(element), out left, out top, out right, out bottom);
             }
@@ -1141,7 +1143,15 @@ namespace Ixen.Core
 
             if (!element.InTransformedTree)
             {
-                return true;
+                if (element.IsOverlay)
+                {
+                    left = Math.Max(left, element.X - margin);
+                    top = Math.Max(top, element.Y - margin);
+                    right = Math.Min(right, element.X + element.ActualWidth + margin);
+                    bottom = Math.Min(bottom, element.Y + element.ActualHeight + margin);
+                }
+
+                return left < right && top < bottom;
             }
 
             Matrix2D matrix = Matrix2D.Identity;

@@ -94,13 +94,18 @@ namespace Ixen.Core.Rendering
                 float bandWidth = layer.RepeatX ? width : Math.Min(width, naturalWidth);
                 float bandHeight = layer.RepeatY ? height : Math.Min(height, naturalHeight);
 
-                context.TileImage(_images.GetTile(layer.ImageUrl),
-                    element.X + (width - bandWidth) * layer.AnchorX + (layer.RepeatX ? 0 : layer.OffsetX),
-                    element.Y + (height - bandHeight) * layer.AnchorY + (layer.RepeatY ? 0 : layer.OffsetY),
-                    bandWidth,
-                    bandHeight,
-                    layer.RepeatX ? layer.OffsetX : 0,
-                    layer.RepeatY ? layer.OffsetY : 0);
+                float bandX = element.X + (width - bandWidth) * layer.AnchorX + (layer.RepeatX ? 0 : layer.OffsetX);
+                float bandY = element.Y + (height - bandHeight) * layer.AnchorY + (layer.RepeatY ? 0 : layer.OffsetY);
+                float phaseX = layer.RepeatX ? layer.OffsetX : 0;
+                float phaseY = layer.RepeatY ? layer.OffsetY : 0;
+
+                if (!context.IsOnlyScaled
+                    || !context.TileImage(_images.GetScaledTile(layer.ImageUrl, context.Scale),
+                        bandX, bandY, bandWidth, bandHeight, phaseX, phaseY))
+                {
+                    context.TileImage(_images.GetTile(layer.ImageUrl),
+                        bandX, bandY, bandWidth, bandHeight, phaseX, phaseY);
+                }
 
                 if (rounded)
                 {
