@@ -889,8 +889,12 @@ $control_focus_soft:   #EEF1FE
     color: #FFFFFF
 }
 
+#ToastStack {
+    padding: 24px
+    gap: 8px
+}
+
 #Toast {
-    bottom: 24px
     padding: 10px 14px
     content-align: left middle
     background: $control_inverse
@@ -900,14 +904,29 @@ $control_focus_soft:   #EEF1FE
     font-size: 13px
     pointer-events: none
     opacity: 0
-    transform: translate(-50% 120px)
-    transition: transform 160ms ease-out opacity 160ms ease-out
+    transition: opacity 200ms ease-out
 }
 
 #Toast:shown {
     pointer-events: auto
     opacity: 1
-    transform: translate(-50% 0px)
+}
+
+#Toast:closable {
+    cursor: hand
+}
+
+#Toast:success {
+    background: #2F9E44
+}
+
+#Toast:warning {
+    background: #F59F00
+    color: #1F2430
+}
+
+#Toast:error {
+    background: #E03131
 }
 
 #ToastMessage {
