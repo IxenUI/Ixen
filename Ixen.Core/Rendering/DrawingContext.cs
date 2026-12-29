@@ -36,6 +36,8 @@ namespace Ixen.Core.Rendering
 
         internal SKCanvas Canvas => _canvas;
 
+        internal void Punch() => _canvas.Clear(SKColors.Transparent);
+
         internal void Begin(RendererContext renderer, DrawingElement element)
         {
             _renderer = renderer;

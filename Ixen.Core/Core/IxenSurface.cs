@@ -424,6 +424,8 @@ namespace Ixen.Core
             {
                 SyncAnimationTicker();
             }
+
+            SyncViewports();
         }
 
         private readonly List<RevealRequest> _reveals = new List<RevealRequest>();
@@ -1374,6 +1376,29 @@ namespace Ixen.Core
             }
 
             SyncAnimationTicker();
+        }
+
+        private readonly List<VideoViewport> _viewports = new List<VideoViewport>();
+
+        internal void Track(VideoViewport viewport)
+        {
+            if (!_viewports.Contains(viewport))
+            {
+                _viewports.Add(viewport);
+            }
+        }
+
+        internal void StopTracking(VideoViewport viewport) => _viewports.Remove(viewport);
+
+        private void SyncViewports()
+        {
+            for (int index = _viewports.Count - 1; index >= 0; index--)
+            {
+                if (index < _viewports.Count)
+                {
+                    _viewports[index].SyncPlacement(_scale);
+                }
+            }
         }
 
         private readonly List<DrawingElement> _framed = new List<DrawingElement>();

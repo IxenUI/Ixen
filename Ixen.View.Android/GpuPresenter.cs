@@ -31,6 +31,20 @@ namespace Ixen.View.Android
 
         internal SKGLSurfaceView View => _view;
 
+        internal bool IsOverlay { get; private set; }
+
+        internal void BecomeOverlay()
+        {
+            if (IsOverlay)
+            {
+                return;
+            }
+
+            IsOverlay = true;
+            _view.SetZOrderMediaOverlay(true);
+            _view.Holder?.SetFormat(global::Android.Graphics.Format.Translucent);
+        }
+
         internal Action<SKSurface, int, int> Presented { get; set; }
 
         internal void Schedule()

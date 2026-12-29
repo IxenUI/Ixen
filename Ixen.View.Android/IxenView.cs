@@ -105,6 +105,11 @@ namespace Ixen.View.Android
                     _gpu.View.Hover += OnHover;
                     _host.Surface.PreservesFrame = false;
 
+                    if (_videos.Count > 0)
+                    {
+                        _gpu.BecomeOverlay();
+                    }
+
                     AddView(_gpu.View);
                     _gpu.Schedule();
 
@@ -123,6 +128,54 @@ namespace Ixen.View.Android
 
                 AddView(_skCanvasView);
                 _skCanvasView.Invalidate();
+            }
+        }
+
+        private readonly System.Collections.Generic.List<VideoLayer> _videos =
+            new System.Collections.Generic.List<VideoLayer>();
+
+        public void AttachVideo(VideoViewport viewport, global::Android.Views.View video)
+        {
+            if (viewport == null)
+            {
+                throw new System.ArgumentNullException(nameof(viewport));
+            }
+
+            if (video == null)
+            {
+                throw new System.ArgumentNullException(nameof(video));
+            }
+
+            DetachVideo(video);
+
+            var layer = new VideoLayer(viewport, video, _main);
+
+            _videos.Add(layer);
+            video.Visibility = ViewStates.Invisible;
+            AddView(video, 0, new FrameLayout.LayoutParams(0, 0, GravityFlags.Left | GravityFlags.Top));
+
+            if (_gpu != null && !_gpu.IsOverlay)
+            {
+                RemoveView(_gpu.View);
+                _gpu.BecomeOverlay();
+                AddView(_gpu.View);
+                _gpu.Schedule();
+            }
+
+            layer.Place();
+            RequestFrame();
+        }
+
+        public void DetachVideo(global::Android.Views.View video)
+        {
+            for (int index = _videos.Count - 1; index >= 0; index--)
+            {
+                if (_videos[index].Video == video)
+                {
+                    _videos[index].Release();
+                    _videos.RemoveAt(index);
+                    RemoveView(video);
+                }
             }
         }
 
@@ -446,7 +499,7 @@ namespace Ixen.View.Android
         public override AccessibilityNodeProvider AccessibilityNodeProvider
             => _accessibility ??= new IxenAccessibilityProvider(this, _host.Surface);
 
-        public override bool OnCheckIsTextEditor() => true;
+        public override bool OnCheckIsTextEditor() => _host.FocusedElement is TextField;
 
         public override IInputConnection OnCreateInputConnection(EditorInfo outAttrs)
         {
