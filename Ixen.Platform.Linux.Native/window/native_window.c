@@ -265,6 +265,28 @@ void NW_PumpPreferences(NativeWindow* window)
     }
 }
 
+static int IsSet(const char* name)
+{
+    const char* value = getenv(name);
+
+    return value != NULL && value[0] != 0;
+}
+
+#ifdef IXEN_DRM
+static int PrefersDrm(void)
+{
+    const char* forced = getenv("IXEN_BACKEND");
+
+    if (forced != NULL)
+    {
+        return strcmp(forced, "drm") == 0;
+    }
+
+    return !IsSet("WAYLAND_DISPLAY") && !IsSet("DISPLAY");
+}
+#endif
+
+#ifndef IXEN_NO_DESKTOP
 static int PrefersWayland(void)
 {
     const char* forced = getenv("IXEN_BACKEND");
@@ -274,13 +296,27 @@ static int PrefersWayland(void)
         return strcmp(forced, "wayland") == 0;
     }
 
-    const char* display = getenv("WAYLAND_DISPLAY");
-
-    return display != NULL && display[0] != 0;
+    return IsSet("WAYLAND_DISPLAY");
 }
+#endif
 
 NativeWindow* NW_Create(const char* title, int width, int height)
 {
+#ifdef IXEN_DRM
+    if (PrefersDrm())
+    {
+        NativeWindow* screen = DRM_Create(title, width, height);
+
+        if (screen != NULL)
+        {
+            return screen;
+        }
+    }
+#endif
+
+#ifdef IXEN_NO_DESKTOP
+    return NULL;
+#else
     if (PrefersWayland())
     {
         NativeWindow* window = WL_Create(title, width, height);
@@ -292,6 +328,7 @@ NativeWindow* NW_Create(const char* title, int width, int height)
     }
 
     return X11_Create(title, width, height);
+#endif
 }
 
 const char* NW_Backend(NativeWindow* window)

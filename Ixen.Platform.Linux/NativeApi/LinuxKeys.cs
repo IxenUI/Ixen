@@ -63,6 +63,7 @@ namespace Ixen.Platform.Linux.NativeApi
         internal const int XF86_AUDIO_PREV = 0x1008FF16;
         internal const int XF86_AUDIO_NEXT = 0x1008FF17;
         internal const int XF86_AUDIO_PAUSE = 0x1008FF31;
+        internal const int XF86_BACK = 0x1008FF26;
 
         internal static KeyModifiers ToModifiers(int modifiers)
         {
@@ -167,6 +168,8 @@ namespace Ixen.Platform.Linux.NativeApi
                 case XF86_AUDIO_STOP: return Key.MediaStop;
                 case XF86_AUDIO_NEXT: return Key.MediaNext;
                 case XF86_AUDIO_PREV: return Key.MediaPrevious;
+
+                case XF86_BACK: return Key.Back;
 
                 default: return Key.None;
             }

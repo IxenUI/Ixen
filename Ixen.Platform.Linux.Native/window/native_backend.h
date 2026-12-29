@@ -57,9 +57,11 @@ int NW_AllowsClose(NativeWindow* window);
 
 extern const NativeBackend X11_Backend;
 extern const NativeBackend WL_Backend;
+extern const NativeBackend DRM_Backend;
 
 NativeWindow* X11_Create(const char* title, int width, int height);
 NativeWindow* WL_Create(const char* title, int width, int height);
+NativeWindow* DRM_Create(const char* title, int width, int height);
 
 extern const char* const CURSOR_NAMES[CURSOR_COUNT];
 

@@ -1,5 +1,6 @@
 using Ixen.Core.Accessibility;
 using Ixen.Core.Input;
+using Ixen.Platform.Linux.NativeApi;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using System;
 using System.Collections.Generic;
@@ -19,6 +20,7 @@ namespace Ixen.Core.UT.Native
         private const string BRIDGE = @"Ixen.Platform.Linux.Native\accessibility\atspi.c";
         private const string ROLES = @"Ixen.Platform.Linux\NativeApi\LinuxRoles.cs";
         private const string API = @"Ixen.Platform.Linux\NativeApi\LinuxApi.cs";
+        private const string SCREEN = @"Ixen.Platform.Linux.Native\window\native_window_drm.c";
 
         private static readonly Dictionary<string, string> _pairs = new Dictionary<string, string>
         {
@@ -120,6 +122,22 @@ namespace Ixen.Core.UT.Native
             { "IXEN_CURSOR_DROP", "dnd-move" },
             { "IXEN_CURSOR_NO_DROP", "no-drop" }
         };
+
+        [TestMethod]
+        public void EveryRemoteKeyTheScreenBackendSendsIsAKey()
+        {
+            MatchCollection keysyms = Regex.Matches(Read(SCREEN), @"#define\s+KEYSYM_(\w+)\s+0x([0-9A-Fa-f]+)");
+
+            Assert.IsTrue(keysyms.Count >= 5, $"only {keysyms.Count} remote keysyms were found");
+
+            foreach (Match keysym in keysyms)
+            {
+                int symbol = Convert.ToInt32(keysym.Groups[2].Value, 16);
+
+                Assert.AreNotEqual(Key.None, LinuxKeys.ToKey(symbol),
+                    $"KEYSYM_{keysym.Groups[1].Value} (0x{symbol:X}) reaches the managed side as no key");
+            }
+        }
 
         private static string Read(string relative)
         {

@@ -122,6 +122,11 @@ namespace Ixen.Core.UT.Native
         }
 
         [TestMethod]
+        public void XF86BackIsTheBackKey()
+        {
+            Assert.AreEqual(Key.Back, LinuxKeys.ToKey(0x1008FF26));
+        }
+        [TestMethod]
         public void TheModifierBitsAreRead()
         {
             Assert.AreEqual(KeyModifiers.None, LinuxKeys.ToModifiers(0));
