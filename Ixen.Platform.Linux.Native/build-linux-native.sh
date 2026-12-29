@@ -16,7 +16,7 @@ while [ $# -gt 0 ]; do
             echo "build-linux-native.sh [--debug] [--drm] [--no-desktop]"
             echo
             echo "  --debug       -O0 -g instead of -O2"
-            echo "  --drm         adds the DRM/KMS backend (a screen with no desktop)"
+            echo "  --drm         adds the DRM/KMS backend (a screen with no desktop) and libixen-drmshare.so"
             echo "  --no-desktop  the DRM/KMS backend only, without X11 and Wayland"
             echo
             echo "It needs gcc or clang plus the development packages:"
@@ -121,3 +121,11 @@ file bin/libixen.so
 echo
 echo "the exports the managed side asks for:"
 nm -D --defined-only bin/libixen.so | grep " T WA_" | sed 's/.* T /  /' | sort
+
+if [ "$DRM" = "1" ]; then
+    $COMPILER -std=gnu11 -fPIC -fvisibility=hidden -Wall -Wextra -shared $([ "$CONFIG" = "Debug" ] && echo "-O0 -g" || echo "-O2") \
+        -o bin/libixen-drmshare.so drmshare/drm_share.c -ldl -lpthread
+
+    echo
+    echo "bin/libixen-drmshare.so (LD_PRELOAD it to lend the screen to a video player in the same process)"
+fi

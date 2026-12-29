@@ -10,6 +10,7 @@
 #include <libudev.h>
 #include <xkbcommon/xkbcommon.h>
 
+#include <dlfcn.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <linux/input-event-codes.h>
@@ -59,12 +60,16 @@ typedef struct DRMWindow
     int card;
     uint32_t connector;
     uint32_t crtc;
+    int crtcIndex;
     drmModeModeInfo mode;
     drmModeCrtc* saved;
     DRMBuffer buffers[BUFFER_COUNT];
+    DRMBuffer below;
+    uint32_t plane;
     int front;
     int flipPending;
     uint32_t format;
+    char path[64];
 
     DRMBuffer cursor;
     int hasCursor;
@@ -310,6 +315,19 @@ static int PickMode(drmModeConnector* connector, drmModeModeInfo* chosen)
     return 1;
 }
 
+static int CrtcIndex(drmModeRes* resources, uint32_t crtc)
+{
+    for (int index = 0; index < resources->count_crtcs; index++)
+    {
+        if (resources->crtcs[index] == crtc)
+        {
+            return index;
+        }
+    }
+
+    return -1;
+}
+
 static uint32_t CrtcFor(int card, drmModeRes* resources, drmModeConnector* connector)
 {
     if (connector->encoder_id != 0)
@@ -356,6 +374,108 @@ static uint32_t CrtcFor(int card, drmModeRes* resources, drmModeConnector* conne
     return 0;
 }
 
+static drmModePropertyRes* PropertyOf(int card, uint32_t object, const char* name, uint64_t* value)
+{
+    drmModeObjectProperties* properties = drmModeObjectGetProperties(card, object, DRM_MODE_OBJECT_PLANE);
+    drmModePropertyRes* found = NULL;
+
+    for (uint32_t index = 0; properties != NULL && index < properties->count_props && found == NULL; index++)
+    {
+        drmModePropertyRes* property = drmModeGetProperty(card, properties->props[index]);
+
+        if (property != NULL && strcmp(property->name, name) == 0)
+        {
+            found = property;
+            *value = properties->prop_values[index];
+        }
+        else
+        {
+            drmModeFreeProperty(property);
+        }
+    }
+
+    drmModeFreeObjectProperties(properties);
+
+    return found;
+}
+
+static int IsOverlay(int card, uint32_t plane)
+{
+    uint64_t type = 0;
+    drmModePropertyRes* property = PropertyOf(card, plane, "type", &type);
+
+    drmModeFreeProperty(property);
+
+    return property != NULL && type == DRM_PLANE_TYPE_OVERLAY;
+}
+
+static int Carries(drmModePlane* plane, uint32_t format)
+{
+    for (uint32_t index = 0; index < plane->count_formats; index++)
+    {
+        if (plane->formats[index] == format)
+        {
+            return 1;
+        }
+    }
+
+    return 0;
+}
+
+static void RaisePlane(int card, uint32_t plane)
+{
+    uint64_t current = 0;
+    drmModePropertyRes* property = PropertyOf(card, plane, "zpos", &current);
+
+    if (property == NULL)
+    {
+        return;
+    }
+
+    if ((property->flags & DRM_MODE_PROP_IMMUTABLE) == 0 && (property->flags & DRM_MODE_PROP_RANGE) != 0
+        && property->count_values == 2)
+    {
+        drmModeObjectSetProperty(card, plane, DRM_MODE_OBJECT_PLANE, property->prop_id, property->values[1]);
+    }
+
+    drmModeFreeProperty(property);
+}
+
+static uint32_t TopPlane(DRMWindow* window)
+{
+    const char* forced = getenv("IXEN_DRM_PLANE");
+
+    if (forced != NULL && strcmp(forced, "primary") == 0)
+    {
+        return 0;
+    }
+
+    drmModePlaneRes* planes = drmModeGetPlaneResources(window->card);
+    uint32_t chosen = 0;
+
+    for (uint32_t index = 0; planes != NULL && index < planes->count_planes; index++)
+    {
+        drmModePlane* plane = drmModeGetPlane(window->card, planes->planes[index]);
+
+        if (plane == NULL)
+        {
+            continue;
+        }
+
+        if ((plane->possible_crtcs & (1u << window->crtcIndex)) != 0 && Carries(plane, DRM_FORMAT_ARGB8888)
+            && IsOverlay(window->card, plane->plane_id))
+        {
+            chosen = plane->plane_id;
+        }
+
+        drmModeFreePlane(plane);
+    }
+
+    drmModeFreePlaneResources(planes);
+
+    return chosen;
+}
+
 static int OpenScreen(DRMWindow* window, const char* path)
 {
     int card = open(path, O_RDWR | O_CLOEXEC);
@@ -386,11 +506,13 @@ static int OpenScreen(DRMWindow* window, const char* path)
         {
             uint32_t crtc = CrtcFor(card, resources, connector);
 
-            if (crtc != 0 && PickMode(connector, &window->mode))
+            if (crtc != 0 && CrtcIndex(resources, crtc) >= 0 && PickMode(connector, &window->mode))
             {
                 window->card = card;
                 window->connector = connector->connector_id;
                 window->crtc = crtc;
+                window->crtcIndex = CrtcIndex(resources, crtc);
+                snprintf(window->path, sizeof(window->path), "%s", path);
 
                 drmModeFreeConnector(connector);
                 drmModeFreeResources(resources);
@@ -1120,6 +1242,18 @@ static void Paint(DRMWindow* window)
             (unsigned char*)window->pixels + (size_t)window->pixelsRowBytes * (size_t)row, span);
     }
 
+    if (window->plane != 0)
+    {
+        if (drmModeSetPlane(window->card, window->plane, window->crtc, back->framebuffer, 0, 0, 0,
+            (uint32_t)window->width, (uint32_t)window->height, 0, 0, (uint32_t)window->width << 16,
+            (uint32_t)window->height << 16) == 0)
+        {
+            window->front = 1 - window->front;
+        }
+
+        return;
+    }
+
     if (drmModePageFlip(window->card, window->crtc, back->framebuffer, DRM_MODE_PAGE_FLIP_EVENT, window) == 0)
     {
         window->flipPending = 1;
@@ -1130,6 +1264,16 @@ static void Paint(DRMWindow* window)
         &window->mode) == 0)
     {
         window->front = 1 - window->front;
+    }
+}
+
+static void Lend(DRMWindow* window, int card)
+{
+    void (*lend)(int, const char*) = (void (*)(int, const char*))dlsym(RTLD_DEFAULT, "ixen_drm_share_lend");
+
+    if (lend != NULL)
+    {
+        lend(card, window->path);
     }
 }
 
@@ -1149,9 +1293,16 @@ static void ReleaseScreen(DRMWindow* window)
         return;
     }
 
+    Lend(window, -1);
+
     if (window->hasCursor)
     {
         drmModeSetCursor(window->card, window->crtc, 0, 0, 0);
+    }
+
+    if (window->plane != 0)
+    {
+        drmModeSetPlane(window->card, window->plane, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
     }
 
     if (window->saved != NULL)
@@ -1168,6 +1319,7 @@ static void ReleaseScreen(DRMWindow* window)
     }
 
     DestroyBuffer(window->card, &window->cursor);
+    DestroyBuffer(window->card, &window->below);
 
     close(window->card);
     window->card = -1;
@@ -1233,7 +1385,18 @@ NativeWindow* DRM_Create(const char* title, int width, int height)
     window->width = window->mode.hdisplay;
     window->height = window->mode.vdisplay;
     window->dpi = DpiOf(window->height);
-    window->format = getenv("IXEN_DRM_ALPHA") != NULL ? DRM_FORMAT_ARGB8888 : DRM_FORMAT_XRGB8888;
+
+    drmSetClientCap(window->card, DRM_CLIENT_CAP_UNIVERSAL_PLANES, 1);
+    window->plane = TopPlane(window);
+
+    if (window->plane != 0
+        && !CreateBuffer(window->card, &window->below, window->width, window->height, DRM_FORMAT_XRGB8888, 1))
+    {
+        window->plane = 0;
+    }
+
+    window->format = window->plane != 0 || getenv("IXEN_DRM_ALPHA") != NULL
+        ? DRM_FORMAT_ARGB8888 : DRM_FORMAT_XRGB8888;
 
     for (int index = 0; index < BUFFER_COUNT; index++)
     {
@@ -1248,8 +1411,9 @@ NativeWindow* DRM_Create(const char* title, int width, int height)
 
     window->saved = drmModeGetCrtc(window->card, window->crtc);
 
-    if (drmModeSetCrtc(window->card, window->crtc, window->buffers[0].framebuffer, 0, 0, &window->connector, 1,
-        &window->mode) != 0)
+    uint32_t first = window->plane != 0 ? window->below.framebuffer : window->buffers[0].framebuffer;
+
+    if (drmModeSetCrtc(window->card, window->crtc, first, 0, 0, &window->connector, 1, &window->mode) != 0)
     {
         fprintf(stderr, "Ixen: the screen could not be taken (%s); another program may hold it.\n",
             strerror(errno));
@@ -1259,6 +1423,24 @@ NativeWindow* DRM_Create(const char* title, int width, int height)
     }
 
     window->front = 0;
+
+    if (window->plane != 0)
+    {
+        RaisePlane(window->card, window->plane);
+
+        if (drmModeSetPlane(window->card, window->plane, window->crtc, window->buffers[0].framebuffer, 0, 0, 0,
+            (uint32_t)window->width, (uint32_t)window->height, 0, 0, (uint32_t)window->width << 16,
+            (uint32_t)window->height << 16) != 0)
+        {
+            fprintf(stderr, "Ixen: the plane %u refused the interface (%s); drawing on the primary plane.\n",
+                window->plane, strerror(errno));
+            window->plane = 0;
+            drmModeSetCrtc(window->card, window->crtc, window->buffers[0].framebuffer, 0, 0, &window->connector, 1,
+                &window->mode);
+        }
+    }
+
+    Lend(window, window->card);
 
     if (CreateBuffer(window->card, &window->cursor, CURSOR_SIDE, CURSOR_SIDE, DRM_FORMAT_ARGB8888, 0))
     {
@@ -1311,11 +1493,16 @@ static int DRM_Run(NativeWindow* handle)
         }
 
         int count = 0;
+        int cardIndex = -1;
 
-        watched[count].fd = window->card;
-        watched[count].events = POLLIN;
-        watched[count].revents = 0;
-        count++;
+        if (window->plane == 0)
+        {
+            cardIndex = count;
+            watched[count].fd = window->card;
+            watched[count].events = POLLIN;
+            watched[count].revents = 0;
+            count++;
+        }
 
         watched[count].fd = window->wake;
         watched[count].events = POLLIN;
@@ -1354,7 +1541,7 @@ static int DRM_Run(NativeWindow* handle)
 
         if (poll(watched, (nfds_t)count, timeout) > 0)
         {
-            if ((watched[0].revents & POLLIN) != 0)
+            if (cardIndex >= 0 && (watched[cardIndex].revents & POLLIN) != 0)
             {
                 drmHandleEvent(window->card, &events);
             }
