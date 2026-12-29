@@ -272,13 +272,14 @@ namespace Ixen.Controls
                     break;
 
                 case Key.Down:
-                    args.Handled = true;
-                    Step(1);
-                    break;
-
                 case Key.Up:
+                    if (Host != null && Host.SpatialNavigation)
+                    {
+                        break;
+                    }
+
                     args.Handled = true;
-                    Step(-1);
+                    Step(args.Key == Key.Down ? 1 : -1);
                     break;
 
                 case Key.Escape:

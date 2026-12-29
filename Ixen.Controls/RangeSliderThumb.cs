@@ -39,6 +39,11 @@ namespace Ixen.Controls
             float amount = _owner.KeyStep;
             float value = _owner.ValueOf(this);
 
+            if (Host != null && Host.SpatialNavigation && Slider.Across(args.Key, _owner.Vertical))
+            {
+                return;
+            }
+
             switch (args.Key)
             {
                 case Key.Left:

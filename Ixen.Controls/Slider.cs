@@ -401,6 +401,9 @@ namespace Ixen.Controls
 
         private float KeyStep => _step > 0 ? _step : (_maximum - _minimum) / 100;
 
+        internal static bool Across(Key key, bool vertical)
+            => vertical ? key == Key.Left || key == Key.Right : key == Key.Up || key == Key.Down;
+
         bool IAccessibleRange.HasRange => true;
 
         float IAccessibleRange.Step => KeyStep;
@@ -412,6 +415,11 @@ namespace Ixen.Controls
         private void OnKeyDown(object sender, KeyEventArgs args)
         {
             float amount = KeyStep;
+
+            if (Host != null && Host.SpatialNavigation && Across(args.Key, _vertical))
+            {
+                return;
+            }
 
             switch (args.Key)
             {

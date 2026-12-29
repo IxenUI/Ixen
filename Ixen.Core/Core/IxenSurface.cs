@@ -1234,6 +1234,12 @@ namespace Ixen.Core
 
         internal int AnimatingCount => _animating.Count;
 
+        public bool SpatialNavigation
+        {
+            get => _keyboardDispatcher.Spatial;
+            set => _keyboardDispatcher.Spatial = value;
+        }
+
         private bool _presentable = true;
 
         public bool Presentable

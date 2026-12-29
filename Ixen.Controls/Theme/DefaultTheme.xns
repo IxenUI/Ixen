@@ -321,6 +321,15 @@ $control_focus_soft:   #EEF1FE
     cursor: not-allowed
 }
 
+#Slider:focus-visible {
+    background: $control_focus_soft
+    corner-radius: 9px
+}
+
+#SliderThumb:focus-visible {
+    border: $control_focus 5px inner
+}
+
 #RangeSlider {
     width: 176px
     height: 18px
@@ -442,6 +451,7 @@ $control_focus_soft:   #EEF1FE
 }
 
 #Splitter:hover,
+#Splitter:focus-visible,
 #Splitter:dragging {
     background: $control_focus_soft
 }

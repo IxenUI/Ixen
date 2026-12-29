@@ -91,6 +91,7 @@ namespace Ixen.View.Android
                 case Keycode.Tab: return Key.Tab;
                 case Keycode.Enter: return Key.Enter;
                 case Keycode.NumpadEnter: return Key.Enter;
+                case Keycode.DpadCenter: return Key.Enter;
                 case Keycode.Space: return Key.Space;
                 case Keycode.Del: return Key.Backspace;
                 case Keycode.ForwardDel: return Key.Delete;

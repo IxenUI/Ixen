@@ -95,6 +95,11 @@ namespace Ixen.Controls
         {
             int step;
 
+            if (Host != null && Host.SpatialNavigation)
+            {
+                return;
+            }
+
             switch (args.Key)
             {
                 case Key.Down:

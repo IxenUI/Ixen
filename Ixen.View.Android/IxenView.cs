@@ -74,6 +74,7 @@ namespace Ixen.View.Android
             _host.Surface.Files = new AndroidFilePicker(Context);
             _network = new AndroidNetwork(Context);
             _host.Surface.Network = _network;
+            _host.Surface.SpatialNavigation = IsTelevision(Context);
 
             IxenSynchronizationContext.Install(_host.Surface);
 
@@ -82,6 +83,19 @@ namespace Ixen.View.Android
             _skCanvasView.Hover += OnHover;
 
             AddView(_skCanvasView);
+        }
+
+        public bool SpatialNavigation
+        {
+            get => _host.Surface.SpatialNavigation;
+            set => _host.Surface.SpatialNavigation = value;
+        }
+
+        private static bool IsTelevision(Context context)
+        {
+            var modes = context?.GetSystemService(Context.UiModeService) as global::Android.App.UiModeManager;
+
+            return modes != null && modes.CurrentModeType == global::Android.Content.Res.UiMode.TypeTelevision;
         }
 
         private GpuPresenter _gpu;
@@ -503,6 +517,11 @@ namespace Ixen.View.Android
 
         public override IInputConnection OnCreateInputConnection(EditorInfo outAttrs)
         {
+            if (!(_host.FocusedElement is TextField))
+            {
+                return null;
+            }
+
             if (outAttrs != null)
             {
                 outAttrs.InputType = InputTypeFor(_host.FocusedElement as TextField);
@@ -653,6 +672,13 @@ namespace Ixen.View.Android
             bool isMedia = AndroidKeys.IsMediaKey(e.KeyCode);
             KeyModifiers modifiers = AndroidKeys.ToModifiers(e.MetaState);
 
+            if (e.Action == KeyEventActions.Down && OpensKeyboard(e))
+            {
+                _softKeyboardShown = false;
+                SyncSoftKeyboard();
+                return true;
+            }
+
             switch (e.Action)
             {
                 case KeyEventActions.Down:
@@ -748,13 +774,31 @@ namespace Ixen.View.Android
             manager.HideSoftInputFromWindow(WindowToken, HideSoftInputFlags.None);
         }
 
+        private bool _hadField;
+
         private void HideSoftKeyboardWithoutField()
         {
-            if (_softKeyboardShown && !(_host.FocusedElement is TextField))
+            bool hasField = _host.FocusedElement is TextField;
+            bool left = _hadField && !hasField;
+
+            _hadField = hasField;
+
+            if (!hasField && (_softKeyboardShown || left))
             {
                 _editing = null;
+                _softKeyboardShown = true;
                 DismissSoftKeyboard();
+
+                if (left && Context?.GetSystemService(Context.InputMethodService) is InputMethodManager manager)
+                {
+                    manager.RestartInput(this);
+                }
             }
+        }
+
+        private bool OpensKeyboard(KeyEvent e)
+        {
+            return e.KeyCode == Keycode.DpadCenter && _host.FocusedElement is TextField field && field.IsEnabled;
         }
 
         internal void DismissSoftKeyboard()

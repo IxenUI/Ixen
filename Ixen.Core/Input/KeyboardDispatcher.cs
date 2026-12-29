@@ -209,7 +209,38 @@ namespace Ixen.Core.Input
                 return true;
             }
 
+            if (Spatial && modifiers == KeyModifiers.None && SpatialNavigator.IsDirection(key)
+                && MoveSpatially(root, scope, focused, key, trackStates))
+            {
+                return true;
+            }
+
             return ScrollBy(target, root, key);
+        }
+
+        internal bool Spatial { get; set; }
+
+        private bool MoveSpatially(VisualElement root, VisualElement scope, VisualElement focused, Key key,
+            bool trackStates)
+        {
+            if (!CanHoldFocus(focused))
+            {
+                MoveFocus(root, false, trackStates);
+                return _focused != null && _focused != focused;
+            }
+
+            _focusables.Clear();
+            Collect(scope ?? root, _focusables, false);
+
+            VisualElement next = SpatialNavigator.Find(focused, _focusables, key);
+
+            if (next == null)
+            {
+                return false;
+            }
+
+            Focus(next, trackStates);
+            return true;
         }
 
         private static bool Activates(VisualElement focused, Key key, KeyModifiers modifiers)
@@ -597,7 +628,7 @@ namespace Ixen.Core.Input
             return null;
         }
 
-        private static void Collect(VisualElement element, List<VisualElement> result)
+        private static void Collect(VisualElement element, List<VisualElement> result, bool stopsOnly = true)
         {
             if (element == null)
             {
@@ -609,14 +640,14 @@ namespace Ixen.Core.Input
                 return;
             }
 
-            if (element.TakesFocus && element.IsEnabled && element.TabIndex >= 0)
+            if (element.TakesFocus && element.IsEnabled && (!stopsOnly || element.TabIndex >= 0))
             {
                 result.Add(element);
             }
 
             foreach (VisualElement child in element.Children)
             {
-                Collect(child, result);
+                Collect(child, result, stopsOnly);
             }
         }
 
