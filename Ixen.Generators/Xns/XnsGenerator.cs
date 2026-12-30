@@ -206,12 +206,12 @@ namespace Ixen.Generators.Xns
 
                 var sb = new StringBuilder();
 
-                sb.AppendLine("using Ixen.Core.Visual.Classes;");
-                sb.AppendLine("using Ixen.Core.Visual.Styles.Descriptors;");
-                sb.AppendLine("using System.Collections.Generic;");
-                sb.AppendLine();
                 sb.AppendLine("namespace Ixen.StyleSheets");
                 sb.AppendLine("{");
+                sb.AppendLine("\tusing global::Ixen.Core.Visual.Classes;");
+                sb.AppendLine("\tusing global::Ixen.Core.Visual.Styles.Descriptors;");
+                sb.AppendLine("\tusing global::System.Collections.Generic;");
+                sb.AppendLine();
 
                 sb.AppendLine($"\tpublic class {name}_StyleSheet : StyleSheet");
                 sb.AppendLine("\t{");
