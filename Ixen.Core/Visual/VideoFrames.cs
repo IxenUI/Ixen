@@ -9,6 +9,10 @@ namespace Ixen.Core.Visual
     {
         private const int SLOT_COUNT = 4;
         private const int BYTES_PER_PIXEL = 4;
+        private const float PIXEL_SLACK = 0.5f;
+        private const float COVER_SLACK = 0.01f;
+
+        private static readonly SKSamplingOptions NEAREST = new SKSamplingOptions(SKFilterMode.Nearest);
 
         private readonly object _lock = new object();
         private readonly VideoViewport _owner;
@@ -18,6 +22,8 @@ namespace Ixen.Core.Visual
         private bool _repaintPosted;
         private int _shown = -1;
         private int _ready = -1;
+        private SKImageInfo _info;
+        private SKImage _image;
         private SKImage _held;
         private int _heldVisibleWidth;
         private int _heldVisibleHeight;
@@ -86,15 +92,13 @@ namespace Ixen.Core.Visual
                 VisibleWidth = visibleWidth > 0 && visibleWidth <= width ? visibleWidth : width;
                 VisibleHeight = visibleHeight > 0 && visibleHeight <= height ? visibleHeight : height;
 
-                var info = new SKImageInfo(width, height, SKColorType.Bgra8888, SKAlphaType.Opaque);
+                _info = new SKImageInfo(width, height, SKColorType.Bgra8888, SKAlphaType.Opaque);
 
                 for (int index = 0; index < SLOT_COUNT; index++)
                 {
                     VideoFrameSlot slot = _slots[index];
 
                     slot.Pixels = Marshal.AllocHGlobal(Stride * height);
-                    slot.Bitmap = new SKBitmap();
-                    slot.Bitmap.InstallPixels(info, slot.Pixels, Stride);
                     slot.State = VideoFrameState.Free;
                 }
             }
@@ -180,10 +184,8 @@ namespace Ixen.Core.Visual
                     return;
                 }
 
-                SKBitmap bitmap = _slots[last].Bitmap;
-
                 _held?.Dispose();
-                _held = SKImage.FromPixelCopy(bitmap.Info, bitmap.GetPixels(), bitmap.RowBytes);
+                _held = SKImage.FromPixelCopy(_info, _slots[last].Pixels, Stride);
                 _heldFormat = _format;
                 _heldVisibleWidth = VisibleWidth;
                 _heldVisibleHeight = VisibleHeight;
@@ -216,10 +218,11 @@ namespace Ixen.Core.Visual
                     _shown = _ready;
                     _ready = -1;
                     _slots[_shown].State = VideoFrameState.Shown;
-                    _slots[_shown].Bitmap.NotifyPixelsChanged();
+                    _image?.Dispose();
+                    _image = SKImage.FromPixels(_info, _slots[_shown].Pixels, Stride);
                 }
 
-                if (_shown >= 0)
+                if (_shown >= 0 && _image != null)
                 {
                     if (_held != null && _heldFormat != _format)
                     {
@@ -227,20 +230,14 @@ namespace Ixen.Core.Visual
                         _held = null;
                     }
 
-                    SKRect target = Fit(canvas, width, height, VisibleWidth, VisibleHeight, Width, Height);
-
-                    canvas.DrawBitmap(_slots[_shown].Bitmap, target, sampling);
-                    canvas.Restore();
+                    Paint(canvas, _image, width, height, VisibleWidth, VisibleHeight, sampling);
 
                     return true;
                 }
 
                 if (_held != null)
                 {
-                    SKRect target = Fit(canvas, width, height, _heldVisibleWidth, _heldVisibleHeight, _held.Width, _held.Height);
-
-                    canvas.DrawImage(_held, target, sampling);
-                    canvas.Restore();
+                    Paint(canvas, _held, width, height, _heldVisibleWidth, _heldVisibleHeight, sampling);
 
                     return true;
                 }
@@ -249,8 +246,8 @@ namespace Ixen.Core.Visual
             }
         }
 
-        private static SKRect Fit(SKCanvas canvas, float width, float height, int visibleWidth, int visibleHeight,
-            int frameWidth, int frameHeight)
+        private static void Paint(SKCanvas canvas, SKImage image, float width, float height, int visibleWidth,
+            int visibleHeight, SKSamplingOptions sampling)
         {
             float fit = Math.Min(width / visibleWidth, height / visibleHeight);
             float shownWidth = visibleWidth * fit;
@@ -258,11 +255,43 @@ namespace Ixen.Core.Visual
             float left = (width - shownWidth) / 2;
             float top = (height - shownHeight) / 2;
 
-            canvas.Clear(SKColors.Black);
+            if (shownWidth < width - COVER_SLACK || shownHeight < height - COVER_SLACK)
+            {
+                canvas.Clear(SKColors.Black);
+            }
+
             canvas.Save();
             canvas.ClipRect(new SKRect(left, top, left + shownWidth, top + shownHeight));
 
-            return new SKRect(left, top, left + frameWidth * fit, top + frameHeight * fit);
+            var target = new SKRect(left, top, left + image.Width * fit, top + image.Height * fit);
+            SKMatrix matrix = canvas.TotalMatrix;
+
+            if (IsPixelForPixel(matrix, target, image, out SKRect device))
+            {
+                canvas.ResetMatrix();
+                canvas.DrawImage(image, (float)Math.Round(device.Left), (float)Math.Round(device.Top), NEAREST);
+            }
+            else
+            {
+                canvas.DrawImage(image, target, sampling);
+            }
+
+            canvas.Restore();
+        }
+
+        private static bool IsPixelForPixel(SKMatrix matrix, SKRect target, SKImage image, out SKRect device)
+        {
+            device = SKRect.Empty;
+
+            if (matrix.SkewX != 0 || matrix.SkewY != 0 || matrix.Persp0 != 0 || matrix.Persp1 != 0
+                || matrix.ScaleX <= 0 || matrix.ScaleY <= 0)
+            {
+                return false;
+            }
+
+            device = matrix.MapRect(target);
+
+            return Math.Abs(device.Width - image.Width) < PIXEL_SLACK && Math.Abs(device.Height - image.Height) < PIXEL_SLACK;
         }
 
         private int Choose()
@@ -305,12 +334,12 @@ namespace Ixen.Core.Visual
 
         private void Release()
         {
+            _image?.Dispose();
+            _image = null;
+
             for (int index = 0; index < SLOT_COUNT; index++)
             {
                 VideoFrameSlot slot = _slots[index];
-
-                slot.Bitmap?.Dispose();
-                slot.Bitmap = null;
 
                 if (slot.Pixels != IntPtr.Zero)
                 {

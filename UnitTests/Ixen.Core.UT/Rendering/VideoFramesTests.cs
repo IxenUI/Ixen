@@ -233,6 +233,48 @@ namespace Ixen.Core.UT.Rendering
         }
 
         [TestMethod]
+        public void AFrameOfTheViewportsDeviceSizeIsCopiedPixelForPixel()
+        {
+            _video.Styles.Left = new LeftStyleDescriptor { Unit = SizeUnit.Pixels, Value = 21 };
+            _surface.Scale = 1.25f;
+
+            using (var bitmap = new SKBitmap(250, 150))
+            using (var canvas = new SKCanvas(bitmap))
+            {
+                _surface.ComputeLayout(250, 150);
+
+                VideoFrames frames = _video.Frames;
+
+                frames.Configure(150, 75);
+
+                int frame = frames.Acquire(out IntPtr pixels);
+                var row = new byte[frames.Stride];
+
+                for (int x = 0; x < frames.Width; x++)
+                {
+                    byte value = x % 2 == 0 ? (byte)255 : (byte)0;
+
+                    row[x * 4] = value;
+                    row[x * 4 + 1] = value;
+                    row[x * 4 + 2] = value;
+                    row[x * 4 + 3] = 255;
+                }
+
+                for (int y = 0; y < frames.Height; y++)
+                {
+                    Marshal.Copy(row, 0, pixels + y * frames.Stride, row.Length);
+                }
+
+                frames.Present(frame);
+                _surface.ComputeLayout(250, 150);
+                _surface.Render(canvas);
+
+                Assert.AreEqual(new SKColor(255, 255, 255), bitmap.GetPixel(40, 50), "column 14 of the frame, untouched");
+                Assert.AreEqual(new SKColor(0, 0, 0), bitmap.GetPixel(41, 50), "column 15, not blended with its neighbours");
+            }
+        }
+
+        [TestMethod]
         public void ClearingGivesTheHoleBack()
         {
             _video.Frames.Configure(40, 20);
