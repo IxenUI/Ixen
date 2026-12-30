@@ -57,10 +57,25 @@ if ($dev -ne '')
     $full = '{0}.{1}' -f $version, $dev
 }
 
-$natives = @(
-    @{ Name = 'libixen.so (Linux)'; Path = (Join-Path $framework 'Ixen.Platform.Linux.Native\bin\libixen.so') },
-    @{ Name = 'libixen.dylib (macOS)'; Path = (Join-Path $framework 'Ixen.Platform.Mac.Native\bin\libixen.dylib') }
-)
+$linuxNative = Join-Path $framework 'Ixen.Platform.Linux.Native\bin'
+$natives = @()
+
+foreach ($runtime in @('linux-x64', 'linux-arm64'))
+{
+    foreach ($library in @('libixen.so', 'libixen-screen.so', 'libixen-drmshare.so'))
+    {
+        $path = Join-Path (Join-Path $linuxNative $runtime) $library
+
+        if ($runtime -eq 'linux-x64' -and -not (Test-Path (Join-Path $linuxNative $runtime)))
+        {
+            $path = Join-Path $linuxNative $library
+        }
+
+        $natives += @{ Name = ('{0} ({1})' -f $library, $runtime); Path = $path }
+    }
+}
+
+$natives += @{ Name = 'libixen.dylib (macOS)'; Path = (Join-Path $framework 'Ixen.Platform.Mac.Native\bin\libixen.dylib') }
 
 $missing = @($natives | Where-Object { -not (Test-Path $_.Path) })
 

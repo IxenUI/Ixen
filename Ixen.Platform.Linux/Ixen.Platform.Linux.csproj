@@ -22,22 +22,34 @@
 	</ItemGroup>
 
 	<PropertyGroup>
-		<IxenLinuxRuntime Condition="'$(IxenLinuxRuntime)' == ''">linux-x64</IxenLinuxRuntime>
-		<IxenLinuxLibrary>$([MSBuild]::NormalizePath('$(MSBuildThisFileDirectory)', '..', 'Ixen.Platform.Linux.Native', 'bin', 'libixen.so'))</IxenLinuxLibrary>
+		<IxenLinuxNative>$([MSBuild]::NormalizePath('$(MSBuildThisFileDirectory)', '..', 'Ixen.Platform.Linux.Native', 'bin'))</IxenLinuxNative>
+		<IxenLinuxLibrary>$([MSBuild]::NormalizePath('$(IxenLinuxNative)', 'libixen.so'))</IxenLinuxLibrary>
+		<IxenLinuxScreenLibrary>$([MSBuild]::NormalizePath('$(IxenLinuxNative)', 'libixen-screen.so'))</IxenLinuxScreenLibrary>
+		<IxenLinuxX64Folder>$([MSBuild]::NormalizePath('$(IxenLinuxNative)', 'linux-x64'))</IxenLinuxX64Folder>
+		<IxenLinuxPackLocal>true</IxenLinuxPackLocal>
+		<IxenLinuxPackLocal Condition="Exists('$(IxenLinuxX64Folder)')">false</IxenLinuxPackLocal>
 	</PropertyGroup>
 
 	<Target Name="IxenIncludeLinuxLibrary" BeforeTargets="AssignTargetPaths">
-		<Warning Condition="!Exists('$(IxenLinuxLibrary)') And $([MSBuild]::IsOSPlatform('Linux'))"
+		<Warning Condition="!Exists('$(IxenLinuxLibrary)') And !Exists('$(IxenLinuxScreenLibrary)') And $([MSBuild]::IsOSPlatform('Linux'))"
 				 Code="IXEN003"
-				 Text="libixen.so was not found at $(IxenLinuxLibrary), so it will not be copied next to the application and every window call will fail with DllNotFoundException. Build it on Linux with Ixen.Platform.Linux.Native/build-linux-native.sh - no MSBuild target can produce it." />
-		<ItemGroup Condition="Exists('$(IxenLinuxLibrary)')">
-			<Content Include="$(IxenLinuxLibrary)">
-				<Link>libixen.so</Link>
+				 Text="Neither libixen.so nor libixen-screen.so was found in $(IxenLinuxNative), so no window library will be copied next to the application and every window call will fail with DllNotFoundException. Build it on Linux with Ixen.Platform.Linux.Native/build-linux-native.sh - no MSBuild target can produce it." />
+		<ItemGroup>
+			<IxenLinuxBuilt Include="$(IxenLinuxNative)\*.so" />
+			<IxenLinuxPacked Include="$(IxenLinuxNative)\linux-x64\*.so" Runtime="linux-x64" />
+			<IxenLinuxPacked Include="$(IxenLinuxNative)\linux-arm64\*.so" Runtime="linux-arm64" />
+			<Content Include="@(IxenLinuxBuilt)">
+				<Link>%(IxenLinuxBuilt.Filename)%(IxenLinuxBuilt.Extension)</Link>
 				<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
 				<Visible>false</Visible>
-				<Pack>true</Pack>
-				<PackagePath>runtimes/$(IxenLinuxRuntime)/native</PackagePath>
+				<Pack>$(IxenLinuxPackLocal)</Pack>
+				<PackagePath>runtimes/linux-x64/native</PackagePath>
 			</Content>
+			<None Include="@(IxenLinuxPacked)">
+				<Visible>false</Visible>
+				<Pack>true</Pack>
+				<PackagePath>runtimes/%(IxenLinuxPacked.Runtime)/native</PackagePath>
+			</None>
 		</ItemGroup>
 	</Target>
 

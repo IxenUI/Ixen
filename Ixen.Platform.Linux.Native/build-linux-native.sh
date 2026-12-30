@@ -17,7 +17,8 @@ while [ $# -gt 0 ]; do
             echo
             echo "  --debug       -O0 -g instead of -O2"
             echo "  --drm         adds the DRM/KMS backend (a screen with no desktop) and libixen-drmshare.so"
-            echo "  --no-desktop  the DRM/KMS backend only, without X11 and Wayland"
+            echo "  --no-desktop  the DRM/KMS backend only, without X11 and Wayland: libixen-screen.so,"
+            echo "                which the managed side loads when no desktop session is there"
             echo
             echo "It needs gcc or clang plus the development packages:"
             echo "  libx11-dev libxcursor-dev libdbus-1-dev libwayland-dev"
@@ -107,20 +108,25 @@ fi
 
 SOURCES="$SOURCES preferences/portal.c dialogs/file_chooser.c transfer/uri_list.c notifications/notify.c api/window_api.c"
 LIBS="$(pkg-config --cflags --libs $PACKAGES) -ldl"
+LIBRARY="bin/libixen.so"
+
+if [ "$DESKTOP" = "0" ]; then
+    LIBRARY="bin/libixen-screen.so"
+fi
 
 mkdir -p bin
 
 echo "building with $COMPILER"
 
-$COMPILER $FLAGS -o bin/libixen.so $SOURCES $LIBS
+$COMPILER $FLAGS -o "$LIBRARY" $SOURCES $LIBS
 
 echo
-echo "bin/libixen.so"
-file bin/libixen.so
+echo "$LIBRARY"
+file "$LIBRARY"
 
 echo
 echo "the exports the managed side asks for:"
-nm -D --defined-only bin/libixen.so | grep " T WA_" | sed 's/.* T /  /' | sort
+nm -D --defined-only "$LIBRARY" | grep " T WA_" | sed 's/.* T /  /' | sort
 
 if [ "$DRM" = "1" ]; then
     $COMPILER -std=gnu11 -fPIC -fvisibility=hidden -Wall -Wextra -shared $([ "$CONFIG" = "Debug" ] && echo "-O0 -g" || echo "-O2") \

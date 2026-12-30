@@ -117,6 +117,20 @@ else
     Record FAIL "native library" "the .so did not build"
 fi
 
+if [ ! -f "$native" ]
+then
+    Record SKIP "screen library" "build-linux-native.sh is not there"
+elif ! pkg-config --exists libdrm libinput libudev 2> /dev/null
+then
+    Record SKIP "screen library" "libdrm-dev, libinput-dev or libudev-dev is not installed"
+elif bash "$native" --no-desktop > "$work/screen.txt" 2>&1
+then
+    Record OK "screen library" "libixen-screen.so, $(grep -cE '^  WA_' "$work/screen.txt") exports, and libixen-drmshare.so"
+else
+    Show "$work/screen.txt" 8
+    Record FAIL "screen library" "the DRM-only .so did not build"
+fi
+
 hosts_built=0
 core_built=0
 controls_built=0
