@@ -35,6 +35,8 @@ namespace Ixen.Generators.Xns
 
         private const string DEFAULTS_ATTRIBUTE = "Ixen.Core.Visual.Classes.IxenDefaultStylesAttribute";
 
+        private const string CORE_ASSEMBLY = "Ixen.Core";
+
         private const int CLASSES_A_METHOD = 20;
 
         private const string MODULE_INITIALIZER = "System.Runtime.CompilerServices.ModuleInitializerAttribute";
@@ -42,7 +44,9 @@ namespace Ixen.Generators.Xns
         private static void AddRegistration(Compilation compilation, List<string> sheets, bool defaults,
             SourceProductionContext context)
         {
-            if (sheets.Count == 0)
+            List<string> libraries = DefaultStylesLibraries(compilation);
+
+            if (sheets.Count == 0 && libraries.Count == 0)
             {
                 return;
             }
@@ -72,6 +76,12 @@ namespace Ixen.Generators.Xns
             sb.AppendLine("\t\t[global::System.Runtime.CompilerServices.ModuleInitializer]");
             sb.AppendLine("\t\tinternal static void Register()");
             sb.AppendLine("\t\t{");
+
+            foreach (string library in libraries)
+            {
+                sb.AppendLine("\t\t\tglobal::System.Runtime.CompilerServices.RuntimeHelpers.RunModuleConstructor("
+                    + $"typeof({library}).Module.ModuleHandle);");
+            }
 
             foreach (string sheet in sheets)
             {
@@ -130,16 +140,79 @@ namespace Ixen.Generators.Xns
             sb.AppendLine();
         }
 
-        private static bool ShipsDefaultStyles(Compilation compilation)
+        private static List<string> DefaultStylesLibraries(Compilation compilation)
         {
+            var libraries = new List<string>();
             INamedTypeSymbol attribute = compilation.GetTypeByMetadataName(DEFAULTS_ATTRIBUTE);
 
             if (attribute == null)
             {
-                return false;
+                return libraries;
             }
 
-            foreach (AttributeData data in compilation.Assembly.GetAttributes())
+            foreach (IAssemblySymbol assembly in compilation.SourceModule.ReferencedAssemblySymbols)
+            {
+                if (!ReferencesCore(assembly) || !ShipsDefaultStyles(assembly, attribute))
+                {
+                    continue;
+                }
+
+                string type = PublicTypeOf(compilation, assembly.GlobalNamespace);
+
+                if (type != null)
+                {
+                    libraries.Add(type);
+                }
+            }
+
+            libraries.Sort(System.StringComparer.Ordinal);
+
+            return libraries;
+        }
+
+        private static bool ReferencesCore(IAssemblySymbol assembly)
+            => assembly.Modules.Any(module => module.ReferencedAssemblies.Any(name => name.Name == CORE_ASSEMBLY));
+
+        private static string PublicTypeOf(Compilation compilation, INamespaceSymbol space)
+        {
+            foreach (INamedTypeSymbol type in space.GetTypeMembers().OrderBy(type => type.Name, System.StringComparer.Ordinal))
+            {
+                if (type.DeclaredAccessibility != Accessibility.Public || type.IsGenericType)
+                {
+                    continue;
+                }
+
+                string name = space.IsGlobalNamespace ? type.Name : $"{space.ToDisplayString()}.{type.Name}";
+
+                if (SymbolEqualityComparer.Default.Equals(compilation.GetTypeByMetadataName(name), type))
+                {
+                    return type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
+                }
+            }
+
+            foreach (INamespaceSymbol child in space.GetNamespaceMembers().OrderBy(child => child.Name, System.StringComparer.Ordinal))
+            {
+                string found = PublicTypeOf(compilation, child);
+
+                if (found != null)
+                {
+                    return found;
+                }
+            }
+
+            return null;
+        }
+
+        private static bool ShipsDefaultStyles(Compilation compilation)
+        {
+            INamedTypeSymbol attribute = compilation.GetTypeByMetadataName(DEFAULTS_ATTRIBUTE);
+
+            return attribute != null && ShipsDefaultStyles(compilation.Assembly, attribute);
+        }
+
+        private static bool ShipsDefaultStyles(IAssemblySymbol assembly, INamedTypeSymbol attribute)
+        {
+            foreach (AttributeData data in assembly.GetAttributes())
             {
                 if (SymbolEqualityComparer.Default.Equals(data.AttributeClass, attribute))
                 {
