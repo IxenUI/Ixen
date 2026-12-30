@@ -88,7 +88,7 @@ if [ "$DESKTOP" = "1" ]; then
     wayland-scanner client-header "$XDG_SHELL" "$GENERATED/xdg-shell-client-protocol.h"
     wayland-scanner private-code "$XDG_SHELL" "$GENERATED/xdg-shell-protocol.c"
 
-    SOURCES="$SOURCES window/native_window_x11.c window/native_window_wayland.c $GENERATED/xdg-shell-protocol.c accessibility/atspi.c"
+    SOURCES="$SOURCES window/native_window_x11.c window/native_window_wayland.c window/wayland_decor.c $GENERATED/xdg-shell-protocol.c accessibility/atspi.c"
     FLAGS="$FLAGS -I$GENERATED"
 else
     FLAGS="$FLAGS -DIXEN_NO_DESKTOP"
@@ -106,7 +106,7 @@ else
 fi
 
 SOURCES="$SOURCES preferences/portal.c dialogs/file_chooser.c transfer/uri_list.c notifications/notify.c api/window_api.c"
-LIBS="$(pkg-config --cflags --libs $PACKAGES)"
+LIBS="$(pkg-config --cflags --libs $PACKAGES) -ldl"
 
 mkdir -p bin
 

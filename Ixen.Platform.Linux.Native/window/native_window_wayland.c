@@ -3,6 +3,7 @@
 #include "native_window.h"
 #include "native_backend.h"
 
+#include "wayland_decor.h"
 #include "../accessibility/atspi.h"
 
 #include <wayland-client.h>
@@ -70,7 +71,12 @@ struct WLWindow
     struct xdg_surface* shellSurface;
     struct xdg_toplevel* toplevel;
 
+    const Decor* decor;
+    struct libdecor* decorContext;
+    struct libdecor_frame* frame;
+
     struct wl_pointer* pointer;
+    int pointerInside;
     struct wl_keyboard* keyboard;
 
     struct xkb_context* xkb;
@@ -361,7 +367,7 @@ static int Paint(WLWindow* window)
 
 static void ApplyCursor(WLWindow* window)
 {
-    if (window->pointer == NULL || window->enterSerial == 0)
+    if (window->pointer == NULL || window->enterSerial == 0 || !window->pointerInside)
     {
         return;
     }
@@ -578,9 +584,15 @@ static void OnPointerEnter(void* data, struct wl_pointer* pointer, uint32_t seri
     struct wl_surface* surface, wl_fixed_t x, wl_fixed_t y)
 {
     (void)pointer;
-    (void)surface;
 
     WLWindow* window = data;
+
+    window->pointerInside = surface == window->surface;
+
+    if (!window->pointerInside)
+    {
+        return;
+    }
 
     window->enterSerial = serial;
     window->inputSerial = serial;
@@ -596,10 +608,15 @@ static void OnPointerLeave(void* data, struct wl_pointer* pointer, uint32_t seri
     struct wl_surface* surface)
 {
     (void)pointer;
-    (void)surface;
 
     WLWindow* window = data;
 
+    if (!window->pointerInside || (surface != NULL && surface != window->surface))
+    {
+        return;
+    }
+
+    window->pointerInside = 0;
     window->inputSerial = serial;
 
     SendPointer(window, IXEN_POINTER_LEAVE, window->pointerX, window->pointerY, IXEN_BUTTON_NONE);
@@ -612,6 +629,11 @@ static void OnPointerMotion(void* data, struct wl_pointer* pointer, uint32_t tim
     (void)time;
 
     WLWindow* window = data;
+
+    if (!window->pointerInside)
+    {
+        return;
+    }
 
     window->pointerX = wl_fixed_to_int(x);
     window->pointerY = wl_fixed_to_int(y);
@@ -626,6 +648,11 @@ static void OnPointerButton(void* data, struct wl_pointer* pointer, uint32_t ser
     (void)time;
 
     WLWindow* window = data;
+
+    if (!window->pointerInside)
+    {
+        return;
+    }
 
     window->inputSerial = serial;
 
@@ -701,6 +728,13 @@ static void OnPointerFrame(void* data, struct wl_pointer* pointer)
     window->axisSeen = 0;
     window->notchX = 0;
     window->notchY = 0;
+
+    if (!window->pointerInside)
+    {
+        window->axisX = 0;
+        window->axisY = 0;
+        return;
+    }
 
     if ((deltaX != 0 || deltaY != 0) && window->wheelCallBack != NULL)
     {
@@ -1052,30 +1086,9 @@ static void OnSurfaceConfigure(void* data, struct xdg_surface* surface, uint32_t
 
 static const struct xdg_surface_listener SURFACE_LISTENER = { .configure = OnSurfaceConfigure };
 
-static void OnToplevelConfigure(void* data, struct xdg_toplevel* toplevel, int32_t width,
-    int32_t height, struct wl_array* states)
+static void Configured(WLWindow* window, int width, int height, int maximized, int activated)
 {
-    (void)toplevel;
-
-    WLWindow* window = data;
-
-    window->activated = 0;
-
-    int maximized = 0;
-    uint32_t* state;
-
-    wl_array_for_each(state, states)
-    {
-        if (*state == XDG_TOPLEVEL_STATE_ACTIVATED)
-        {
-            window->activated = 1;
-        }
-
-        if (*state == XDG_TOPLEVEL_STATE_MAXIMIZED)
-        {
-            maximized = 1;
-        }
-    }
+    window->activated = activated;
 
     if (maximized != window->maximized)
     {
@@ -1091,17 +1104,112 @@ static void OnToplevelConfigure(void* data, struct xdg_toplevel* toplevel, int32
     }
 }
 
-static void OnToplevelClose(void* data, struct xdg_toplevel* toplevel)
+static void OnToplevelConfigure(void* data, struct xdg_toplevel* toplevel, int32_t width,
+    int32_t height, struct wl_array* states)
 {
     (void)toplevel;
 
-    WLWindow* window = data;
+    int activated = 0;
+    int maximized = 0;
+    uint32_t* state;
 
+    wl_array_for_each(state, states)
+    {
+        if (*state == XDG_TOPLEVEL_STATE_ACTIVATED)
+        {
+            activated = 1;
+        }
+
+        if (*state == XDG_TOPLEVEL_STATE_MAXIMIZED)
+        {
+            maximized = 1;
+        }
+    }
+
+    Configured(data, width, height, maximized, activated);
+}
+
+static void RequestClose(WLWindow* window)
+{
     if (NW_AllowsClose(&window->base))
     {
         window->closed = 1;
     }
 }
+
+static void OnToplevelClose(void* data, struct xdg_toplevel* toplevel)
+{
+    (void)toplevel;
+
+    RequestClose(data);
+}
+
+static void OnFrameConfigure(struct libdecor_frame* frame, struct libdecor_configuration* configuration,
+    void* data)
+{
+    WLWindow* window = data;
+    int width = 0;
+    int height = 0;
+    int state = 0;
+
+    if (!window->decor->contentSize(configuration, frame, &width, &height))
+    {
+        width = window->width;
+        height = window->height;
+    }
+
+    window->decor->windowState(configuration, &state);
+
+    Configured(window, width, height, (state & DECOR_STATE_MAXIMIZED) != 0, (state & DECOR_STATE_ACTIVE) != 0);
+
+    struct libdecor_state* committed = window->decor->stateNew(window->width, window->height);
+
+    window->decor->commit(frame, committed, configuration);
+    window->decor->stateFree(committed);
+
+    window->configured = 1;
+    window->dirty = 1;
+}
+
+static void OnFrameClose(struct libdecor_frame* frame, void* data)
+{
+    (void)frame;
+
+    RequestClose(data);
+}
+
+static void OnFrameCommit(struct libdecor_frame* frame, void* data)
+{
+    (void)frame;
+
+    WLWindow* window = data;
+
+    wl_surface_commit(window->surface);
+}
+
+static void OnFrameDismissPopup(struct libdecor_frame* frame, const char* seat, void* data)
+{
+    (void)frame;
+    (void)seat;
+    (void)data;
+}
+
+static void OnDecorError(struct libdecor* context, int error, const char* message)
+{
+    (void)context;
+
+    fprintf(stderr, "Ixen: libdecor error %d: %s\n", error, message == NULL ? "" : message);
+}
+
+static const DecorInterface DECOR_INTERFACE = { .error = OnDecorError };
+
+static const DecorFrameInterface FRAME_INTERFACE =
+{
+    .configure = OnFrameConfigure,
+    .close = OnFrameClose,
+    .commit = OnFrameCommit,
+    .dismissPopup = OnFrameDismissPopup
+};
 
 static const struct xdg_toplevel_listener TOPLEVEL_LISTENER =
 {
@@ -1391,6 +1499,11 @@ static void ReleaseWayland(WLWindow* window)
         wl_keyboard_destroy(window->keyboard);
     }
 
+    if (window->frame != NULL)
+    {
+        window->decor->frameUnref(window->frame);
+    }
+
     if (window->toplevel != NULL)
     {
         xdg_toplevel_destroy(window->toplevel);
@@ -1404,6 +1517,11 @@ static void ReleaseWayland(WLWindow* window)
     if (window->surface != NULL)
     {
         wl_surface_destroy(window->surface);
+    }
+
+    if (window->decorContext != NULL)
+    {
+        window->decor->unref(window->decorContext);
     }
 
     if (window->display != NULL)
@@ -1502,16 +1620,46 @@ NativeWindow* WL_Create(const char* title, int width, int height)
         return NULL;
     }
 
-    window->shellSurface = xdg_wm_base_get_xdg_surface(window->shell, window->surface);
-    xdg_surface_add_listener(window->shellSurface, &SURFACE_LISTENER, window);
+    window->decor = Decor_Load();
 
-    window->toplevel = xdg_surface_get_toplevel(window->shellSurface);
-    xdg_toplevel_add_listener(window->toplevel, &TOPLEVEL_LISTENER, window);
+    if (window->decor != NULL)
+    {
+        window->decorContext = window->decor->create(display, &DECOR_INTERFACE);
 
-    xdg_toplevel_set_title(window->toplevel, title == NULL ? "" : title);
-    xdg_toplevel_set_app_id(window->toplevel, "ixen");
+        if (window->decorContext != NULL)
+        {
+            window->frame = window->decor->decorate(window->decorContext, window->surface, &FRAME_INTERFACE,
+                window);
+        }
 
-    wl_surface_commit(window->surface);
+        if (window->frame == NULL && window->decorContext != NULL)
+        {
+            window->decor->unref(window->decorContext);
+            window->decorContext = NULL;
+        }
+    }
+
+    if (window->frame != NULL)
+    {
+        window->decor->setTitle(window->frame, title == NULL ? "" : title);
+        window->decor->setAppId(window->frame, "ixen");
+        window->decor->setMinContentSize(window->frame, 1, 1);
+        window->decor->map(window->frame);
+    }
+    else
+    {
+        window->shellSurface = xdg_wm_base_get_xdg_surface(window->shell, window->surface);
+        xdg_surface_add_listener(window->shellSurface, &SURFACE_LISTENER, window);
+
+        window->toplevel = xdg_surface_get_toplevel(window->shellSurface);
+        xdg_toplevel_add_listener(window->toplevel, &TOPLEVEL_LISTENER, window);
+
+        xdg_toplevel_set_title(window->toplevel, title == NULL ? "" : title);
+        xdg_toplevel_set_app_id(window->toplevel, "ixen");
+
+        wl_surface_commit(window->surface);
+    }
+
     wl_display_roundtrip(display);
 
     window->accessibility = Atspi_Create();
@@ -1572,6 +1720,12 @@ static int WL_Run(NativeWindow* handle)
 
     while (!window->closed)
     {
+        if (window->decorContext != NULL && window->decor->dispatch(window->decorContext, 0) < 0)
+        {
+            window->closed = 1;
+            break;
+        }
+
         NT_Fire(&window->closed);
         FireRepeat(window);
         Atspi_Pump(window->accessibility);
@@ -1700,12 +1854,23 @@ static void WL_SetTitle(NativeWindow* handle, const char* title)
 {
     WLWindow* window = (WLWindow*)handle;
 
-    if (window == NULL || window->toplevel == NULL)
+    if (window == NULL)
     {
         return;
     }
 
-    xdg_toplevel_set_title(window->toplevel, title == NULL ? "" : title);
+    if (window->frame != NULL)
+    {
+        window->decor->setTitle(window->frame, title == NULL ? "" : title);
+    }
+    else if (window->toplevel != NULL)
+    {
+        xdg_toplevel_set_title(window->toplevel, title == NULL ? "" : title);
+    }
+    else
+    {
+        return;
+    }
 
     Atspi_SetTitle(window->accessibility, title);
 }
@@ -2141,33 +2306,41 @@ static void WL_RegisterDragCallBack(NativeWindow* handle, int (*callBack)(int, i
     (void)callBack;
 }
 
+static int ChangeState(WLWindow* window, int command)
+{
+    if (window->frame != NULL)
+    {
+        switch (command)
+        {
+            case IXEN_WINDOW_MINIMIZE: window->decor->setMinimized(window->frame); return 1;
+            case IXEN_WINDOW_MAXIMIZE: window->decor->setMaximized(window->frame); return 1;
+            case IXEN_WINDOW_RESTORE: window->decor->unsetMaximized(window->frame); return 1;
+            default: return 0;
+        }
+    }
+
+    if (window->toplevel == NULL)
+    {
+        return 0;
+    }
+
+    switch (command)
+    {
+        case IXEN_WINDOW_MINIMIZE: xdg_toplevel_set_minimized(window->toplevel); return 1;
+        case IXEN_WINDOW_MAXIMIZE: xdg_toplevel_set_maximized(window->toplevel); return 1;
+        case IXEN_WINDOW_RESTORE: xdg_toplevel_unset_maximized(window->toplevel); return 1;
+        default: return 0;
+    }
+}
+
 static void WL_SetState(NativeWindow* handle, int command)
 {
     WLWindow* window = (WLWindow*)handle;
 
-    if (window == NULL || window->toplevel == NULL)
+    if (window != NULL && ChangeState(window, command))
     {
-        return;
+        wl_display_flush(window->display);
     }
-
-    if (command == IXEN_WINDOW_MINIMIZE)
-    {
-        xdg_toplevel_set_minimized(window->toplevel);
-    }
-    else if (command == IXEN_WINDOW_MAXIMIZE)
-    {
-        xdg_toplevel_set_maximized(window->toplevel);
-    }
-    else if (command == IXEN_WINDOW_RESTORE)
-    {
-        xdg_toplevel_unset_maximized(window->toplevel);
-    }
-    else
-    {
-        return;
-    }
-
-    wl_display_flush(window->display);
 }
 
 static int WL_GetState(NativeWindow* handle)
@@ -2186,9 +2359,9 @@ static int WL_SetPlacement(NativeWindow* handle, int x, int y, int width, int he
 
     WLWindow* window = (WLWindow*)handle;
 
-    if (window != NULL && window->toplevel != NULL && maximized)
+    if (window != NULL && maximized)
     {
-        xdg_toplevel_set_maximized(window->toplevel);
+        ChangeState(window, IXEN_WINDOW_MAXIMIZE);
     }
 
     return 0;
