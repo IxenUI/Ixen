@@ -778,6 +778,7 @@ static void OnPointerAxisValue120(void* data, struct wl_pointer* pointer, uint32
     }
 }
 
+#ifdef WL_POINTER_AXIS_RELATIVE_DIRECTION_SINCE_VERSION
 static void OnPointerAxisDirection(void* data, struct wl_pointer* pointer, uint32_t axis,
     uint32_t direction)
 {
@@ -786,6 +787,7 @@ static void OnPointerAxisDirection(void* data, struct wl_pointer* pointer, uint3
     (void)axis;
     (void)direction;
 }
+#endif
 
 static const struct wl_pointer_listener POINTER_LISTENER =
 {
@@ -799,7 +801,9 @@ static const struct wl_pointer_listener POINTER_LISTENER =
     .axis_stop = OnPointerAxisStop,
     .axis_discrete = OnPointerAxisDiscrete,
     .axis_value120 = OnPointerAxisValue120,
+#ifdef WL_POINTER_AXIS_RELATIVE_DIRECTION_SINCE_VERSION
     .axis_relative_direction = OnPointerAxisDirection
+#endif
 };
 
 static void OnKeymap(void* data, struct wl_keyboard* keyboard, uint32_t format, int fd,
