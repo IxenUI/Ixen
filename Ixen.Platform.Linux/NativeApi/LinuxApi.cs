@@ -7,11 +7,6 @@ namespace Ixen.Platform.Linux.NativeApi
     {
         const string LIB_NAME = LinuxLibrary.DESKTOP;
 
-        static LinuxApi()
-        {
-            LinuxLibrary.Register();
-        }
-
         public delegate void OnPaintCallBack(int width, int height);
         public delegate void OnPointerCallBack(int kind, int x, int y, int button, int modifiers);
         public delegate void OnKeyCallBack(int kind, int keySymbol, int modifiers, int repeat);

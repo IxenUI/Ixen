@@ -44,6 +44,7 @@ namespace Ixen.Platform.Linux
 
         public LinuxWindow(IxenSurface ixenSurface)
         {
+            LinuxLibrary.Register();
             _ixenSurface = ixenSurface;
             ReadPreferences();
             _ixenSurface.PreservesFrame = true;

@@ -9,12 +9,24 @@ namespace Ixen.Platform.Linux
         internal const string DESKTOP = "libixen";
         internal const string SCREEN = "libixen-screen";
 
+        private static readonly object _lock = new object();
+        private static bool _registered;
+
         [ThreadStatic]
         private static bool _resolving;
 
         public static void Register()
         {
-            NativeLibrary.SetDllImportResolver(typeof(LinuxLibrary).Assembly, Resolve);
+            lock (_lock)
+            {
+                if (_registered)
+                {
+                    return;
+                }
+
+                NativeLibrary.SetDllImportResolver(typeof(LinuxLibrary).Assembly, Resolve);
+                _registered = true;
+            }
         }
 
         internal static string[] Order(string backend, string wayland, string display)
