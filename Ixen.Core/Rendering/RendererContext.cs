@@ -61,6 +61,8 @@ namespace Ixen.Core.Rendering
 
         private const float MIPMAP_RATIO = 2;
 
+        internal SKSamplingOptions Sampling => _sampling;
+
         internal float Scale { get; private set; } = 1;
 
         internal float FontScale { get; private set; } = 1;

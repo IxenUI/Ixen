@@ -38,6 +38,8 @@ namespace Ixen.Core.Rendering
 
         internal void Punch() => _canvas.Clear(SKColors.Transparent);
 
+        internal bool DrawFrames(VideoFrames frames) => frames.Draw(_canvas, Width, Height, _renderer.Sampling);
+
         internal void Begin(RendererContext renderer, DrawingElement element)
         {
             _renderer = renderer;

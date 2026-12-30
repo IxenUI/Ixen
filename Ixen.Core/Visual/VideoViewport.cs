@@ -6,12 +6,32 @@ namespace Ixen.Core.Visual
     public class VideoViewport : DrawingElement
     {
         private IxenSurface _trackedOn;
+        private VideoFrames _frames;
 
         public event EventHandler PlacementChanged;
 
         public VideoPlacement Placement { get; private set; } = VideoPlacement.Hidden;
 
-        protected override void OnDraw(DrawingContext context) => context.Punch();
+        public VideoFrames Frames
+        {
+            get
+            {
+                if (_frames == null)
+                {
+                    System.Threading.Interlocked.CompareExchange(ref _frames, new VideoFrames(this), null);
+                }
+
+                return _frames;
+            }
+        }
+
+        protected override void OnDraw(DrawingContext context)
+        {
+            if (_frames == null || !context.DrawFrames(_frames))
+            {
+                context.Punch();
+            }
+        }
 
         protected internal override void OnHostChanged()
         {
