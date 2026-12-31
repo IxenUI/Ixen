@@ -171,6 +171,48 @@ namespace Ixen.Core.UT.Layout
         }
 
         [TestMethod]
+        [DataRow(10)]
+        [DataRow(6)]
+        [DataRow(3)]
+        public void ADeviceThatIsAlwaysSlowSkipsFramesRatherThanDrags(int hertz)
+        {
+            double finished = MillisecondsToFinish(hertz);
+
+            Assert.IsTrue(finished <= DURATION + 2 * 1000.0 / hertz,
+                "at most two frames late at " + hertz + " Hz: " + finished);
+        }
+
+        [TestMethod]
+        public void OneSlowFrameDoesNotSkipTheAnimation()
+        {
+            Fade();
+
+            _display.Frame(1_000_000_000L);
+            _display.Frame(1_300_000_000L);
+            _display.Frame(1_316_000_000L);
+            _display.Frame(1_616_000_000L);
+            Layout();
+
+            Assert.IsTrue(Fading, "a hitch between two good frames is not a slow device");
+            Assert.IsTrue(_box.Animations.Opacity.Current > 0.6f, "each one moves on by one step");
+        }
+
+        [TestMethod]
+        public void NorDoLongPausesInARow()
+        {
+            Fade();
+
+            for (long frame = 1; frame <= 4; frame++)
+            {
+                _display.Frame(frame * 3_000_000_000L);
+            }
+
+            Layout();
+
+            Assert.IsTrue(Fading, "frames three seconds apart are absences, however many there are");
+        }
+
+        [TestMethod]
         public void WhenNothingMovesTheDisplayIsLetGo()
         {
             MillisecondsToFinish(60);

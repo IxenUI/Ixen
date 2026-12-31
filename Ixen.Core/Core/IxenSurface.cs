@@ -1592,16 +1592,22 @@ namespace Ixen.Core
 
         private const long TICK_NANOS = ElementAnimations.TICK * 1_000_000L;
         private const int MAX_TICKS_PER_FRAME = 4;
+        private const int MAX_TICKS_WHEN_SLOW = 1000 / ElementAnimations.TICK;
 
         private long _frameOrigin = -1;
         private long _ticksDone;
+        private bool _lastFrameLate;
 
         private void OnDisplayFrame(long frameNanos)
         {
             long due = _frameOrigin < 0 ? 1 : (frameNanos - _frameOrigin) / TICK_NANOS + 1;
             long steps = due - _ticksDone;
+            bool late = _frameOrigin >= 0 && steps > MAX_TICKS_PER_FRAME;
+            int allowed = _lastFrameLate ? MAX_TICKS_WHEN_SLOW : MAX_TICKS_PER_FRAME;
 
-            if (_frameOrigin < 0 || steps > MAX_TICKS_PER_FRAME || steps < 0)
+            _lastFrameLate = late;
+
+            if (_frameOrigin < 0 || steps > allowed || steps < 0)
             {
                 _frameOrigin = frameNanos;
                 _ticksDone = 0;
