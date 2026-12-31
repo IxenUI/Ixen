@@ -11,6 +11,7 @@ namespace Ixen.View.Android
         private readonly Handler _main;
         private readonly Action _place;
         private bool _posted;
+        private bool _released;
 
         internal VideoLayer(VideoViewport viewport, global::Android.Views.View video, Handler main)
         {
@@ -26,7 +27,11 @@ namespace Ixen.View.Android
 
         internal global::Android.Views.View Video { get; }
 
-        internal void Release() => Viewport.PlacementChanged -= OnPlacementChanged;
+        internal void Release()
+        {
+            _released = true;
+            Viewport.PlacementChanged -= OnPlacementChanged;
+        }
 
         private void OnPlacementChanged(object sender, EventArgs e)
         {
@@ -42,6 +47,11 @@ namespace Ixen.View.Android
         internal void Place()
         {
             _posted = false;
+
+            if (_released)
+            {
+                return;
+            }
 
             VideoPlacement placement = Viewport.Placement;
 
