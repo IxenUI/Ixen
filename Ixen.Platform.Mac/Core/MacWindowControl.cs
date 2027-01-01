@@ -34,6 +34,14 @@ namespace Ixen.Platform.Mac
             set { }
         }
 
+        public bool FullScreen
+        {
+            get => false;
+            set
+            {
+            }
+        }
+
         public WindowPlacement Placement => null;
 
         public IReadOnlyList<Command> TaskbarButtons { get; set; } = Array.Empty<Command>();

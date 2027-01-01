@@ -41,6 +41,14 @@ namespace Ixen.Platform.Linux
             }
         }
 
+        public bool FullScreen
+        {
+            get => false;
+            set
+            {
+            }
+        }
+
         public WindowPlacement Placement => _placement();
 
         public IReadOnlyList<Command> TaskbarButtons { get; set; } = Array.Empty<Command>();

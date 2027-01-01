@@ -21,6 +21,11 @@ namespace Ixen.Platform.Windows
         private readonly Action<bool> _visibility;
         private bool _maximized;
         private bool _topmost;
+        private bool _fullScreen;
+        private bool _syncedFullScreen;
+        private long _windowedStyle;
+        private WindowPlacement _windowedPlacement;
+        private NativePlacement _windowed;
         private bool _visible = true;
 
         internal WindowsWindowControl(Func<IntPtr> handle, Func<WindowPlacement> placement, bool extends,
@@ -61,7 +66,7 @@ namespace Ixen.Platform.Windows
             Sync();
         }
 
-        public WindowPlacement Placement => _placement();
+        public WindowPlacement Placement => _fullScreen ? _windowedPlacement : _placement();
 
         public IReadOnlyList<Command> TaskbarButtons
         {
@@ -96,6 +101,63 @@ namespace Ixen.Platform.Windows
             }
         }
 
+        public bool FullScreen
+        {
+            get => _fullScreen;
+            set
+            {
+                if (value == _fullScreen)
+                {
+                    return;
+                }
+
+                if (value)
+                {
+                    EnterFullScreen();
+                }
+                else
+                {
+                    LeaveFullScreen();
+                }
+
+                Sync();
+            }
+        }
+
+        private void EnterFullScreen()
+        {
+            IntPtr window = _handle();
+            var monitor = new NativeMonitor { Size = Marshal.SizeOf<NativeMonitor>() };
+
+            _windowed = new NativePlacement { Length = Marshal.SizeOf<NativePlacement>() };
+
+            if (!GetWindowPlacement(window, ref _windowed)
+                || !GetMonitorInfo(MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST), ref monitor))
+            {
+                return;
+            }
+
+            _windowedPlacement = _placement();
+            _windowedStyle = GetWindowLongPtr(window, GWL_STYLE).ToInt64();
+            _fullScreen = true;
+
+            SetWindowLongPtr(window, GWL_STYLE, new IntPtr(_windowedStyle & ~WS_OVERLAPPEDWINDOW));
+            SetWindowPos(window, IntPtr.Zero, monitor.Left, monitor.Top, monitor.Right - monitor.Left,
+                monitor.Bottom - monitor.Top, SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_FRAMECHANGED);
+        }
+
+        private void LeaveFullScreen()
+        {
+            IntPtr window = _handle();
+
+            _fullScreen = false;
+
+            SetWindowLongPtr(window, GWL_STYLE, new IntPtr(_windowedStyle));
+            SetWindowPlacement(window, ref _windowed);
+            SetWindowPos(window, IntPtr.Zero, 0, 0, 0, 0,
+                SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_FRAMECHANGED);
+        }
+
         public void Minimize() => ShowWindow(_handle(), SW_MINIMIZE);
 
         public void Maximize() => ShowWindow(_handle(), SW_MAXIMIZE);
@@ -121,7 +183,7 @@ namespace Ixen.Platform.Windows
             bool topmost = Topmost;
             bool visible = IsVisible;
 
-            if (maximized == _maximized && topmost == _topmost && visible == _visible)
+            if (maximized == _maximized && topmost == _topmost && visible == _visible && _fullScreen == _syncedFullScreen)
             {
                 return;
             }
@@ -129,13 +191,17 @@ namespace Ixen.Platform.Windows
             _maximized = maximized;
             _topmost = topmost;
             _visible = visible;
+            _syncedFullScreen = _fullScreen;
 
             Changed?.Invoke(this, EventArgs.Empty);
         }
 
         private const int SW_HIDE = 0;
         private const int SW_SHOW = 5;
+        private const int GWL_STYLE = -16;
         private const int GWL_EXSTYLE = -20;
+        private const long WS_OVERLAPPEDWINDOW = 0x00CF0000;
+        private const uint MONITOR_DEFAULTTONEAREST = 2;
 
         [DllImport("user32.dll")]
         [return: MarshalAs(UnmanagedType.Bool)]
@@ -151,9 +217,61 @@ namespace Ixen.Platform.Windows
         private const long WS_EX_TOPMOST = 0x00000008;
         private const uint SWP_NOSIZE = 0x0001;
         private const uint SWP_NOMOVE = 0x0002;
+        private const uint SWP_NOZORDER = 0x0004;
         private const uint SWP_NOACTIVATE = 0x0010;
+        private const uint SWP_FRAMECHANGED = 0x0020;
+        private const uint SWP_NOOWNERZORDER = 0x0200;
         private static readonly IntPtr HWND_TOPMOST = new IntPtr(-1);
         private static readonly IntPtr HWND_NOTOPMOST = new IntPtr(-2);
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct NativePlacement
+        {
+            public int Length;
+            public int Flags;
+            public int ShowCommand;
+            public int MinimumX;
+            public int MinimumY;
+            public int MaximumX;
+            public int MaximumY;
+            public int Left;
+            public int Top;
+            public int Right;
+            public int Bottom;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct NativeMonitor
+        {
+            public int Size;
+            public int Left;
+            public int Top;
+            public int Right;
+            public int Bottom;
+            public int WorkLeft;
+            public int WorkTop;
+            public int WorkRight;
+            public int WorkBottom;
+            public int Flags;
+        }
+
+        [DllImport("user32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool GetWindowPlacement(IntPtr window, ref NativePlacement placement);
+
+        [DllImport("user32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool SetWindowPlacement(IntPtr window, ref NativePlacement placement);
+
+        [DllImport("user32.dll")]
+        private static extern IntPtr MonitorFromWindow(IntPtr window, uint flags);
+
+        [DllImport("user32.dll", EntryPoint = "GetMonitorInfoW")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool GetMonitorInfo(IntPtr monitor, ref NativeMonitor info);
+
+        [DllImport("user32.dll")]
+        private static extern IntPtr SetWindowLongPtr(IntPtr window, int index, IntPtr value);
 
         [DllImport("user32.dll")]
         private static extern IntPtr GetWindowLongPtr(IntPtr window, int index);

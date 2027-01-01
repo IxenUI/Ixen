@@ -14,6 +14,8 @@ namespace Ixen.Core
 
         bool Topmost { get; set; }
 
+        bool FullScreen { get; set; }
+
         WindowPlacement Placement { get; }
 
         IReadOnlyList<Command> TaskbarButtons { get; set; }
