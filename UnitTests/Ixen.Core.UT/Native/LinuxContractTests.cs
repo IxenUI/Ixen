@@ -75,11 +75,14 @@ namespace Ixen.Core.UT.Native
             { "IXEN_WINDOW_SHOW", "Show" },
             { "IXEN_WINDOW_TOPMOST", "Topmost" },
             { "IXEN_WINDOW_NOT_TOPMOST", "NotTopmost" },
+            { "IXEN_WINDOW_FULL_SCREEN", "FullScreen" },
+            { "IXEN_WINDOW_NOT_FULL_SCREEN", "NotFullScreen" },
 
             { "IXEN_STATE_MAXIMIZED", "Maximized" },
             { "IXEN_STATE_MINIMIZED", "Minimized" },
             { "IXEN_STATE_HIDDEN", "Hidden" },
             { "IXEN_STATE_TOPMOST", "Topmost" },
+            { "IXEN_STATE_FULL_SCREEN", "FullScreen" },
 
             { "IXEN_AXA_INVOKE", "Invoke" },
             { "IXEN_AXA_FOCUS", "Focus" },
