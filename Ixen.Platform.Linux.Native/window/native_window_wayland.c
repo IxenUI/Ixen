@@ -114,6 +114,9 @@ struct WLWindow
     int dirty;
     int activated;
     int maximized;
+    int fullScreen;
+    int normalWidth;
+    int normalHeight;
     int wake;
 
     int pointerX;
@@ -1090,13 +1093,28 @@ static void OnSurfaceConfigure(void* data, struct xdg_surface* surface, uint32_t
 
 static const struct xdg_surface_listener SURFACE_LISTENER = { .configure = OnSurfaceConfigure };
 
-static void Configured(WLWindow* window, int width, int height, int maximized, int activated)
+static void Configured(WLWindow* window, int width, int height, int maximized, int fullScreen, int activated)
 {
+    int wasNormal = !window->maximized && !window->fullScreen;
+    int isNormal = !maximized && !fullScreen;
+
     window->activated = activated;
 
-    if (maximized != window->maximized)
+    if (wasNormal && !isNormal)
+    {
+        window->normalWidth = window->width;
+        window->normalHeight = window->height;
+    }
+    else if (!wasNormal && isNormal && (width <= 0 || height <= 0))
+    {
+        width = window->normalWidth;
+        height = window->normalHeight;
+    }
+
+    if (maximized != window->maximized || fullScreen != window->fullScreen)
     {
         window->maximized = maximized;
+        window->fullScreen = fullScreen;
         window->dirty = 1;
     }
 
@@ -1115,6 +1133,7 @@ static void OnToplevelConfigure(void* data, struct xdg_toplevel* toplevel, int32
 
     int activated = 0;
     int maximized = 0;
+    int fullScreen = 0;
     uint32_t* state;
 
     wl_array_for_each(state, states)
@@ -1128,9 +1147,14 @@ static void OnToplevelConfigure(void* data, struct xdg_toplevel* toplevel, int32
         {
             maximized = 1;
         }
+
+        if (*state == XDG_TOPLEVEL_STATE_FULLSCREEN)
+        {
+            fullScreen = 1;
+        }
     }
 
-    Configured(data, width, height, maximized, activated);
+    Configured(data, width, height, maximized, fullScreen, activated);
 }
 
 static void RequestClose(WLWindow* window)
@@ -1158,13 +1182,14 @@ static void OnFrameConfigure(struct libdecor_frame* frame, struct libdecor_confi
 
     if (!window->decor->contentSize(configuration, frame, &width, &height))
     {
-        width = window->width;
-        height = window->height;
+        width = 0;
+        height = 0;
     }
 
     window->decor->windowState(configuration, &state);
 
-    Configured(window, width, height, (state & DECOR_STATE_MAXIMIZED) != 0, (state & DECOR_STATE_ACTIVE) != 0);
+    Configured(window, width, height, (state & DECOR_STATE_MAXIMIZED) != 0,
+        (state & DECOR_STATE_FULL_SCREEN) != 0, (state & DECOR_STATE_ACTIVE) != 0);
 
     struct libdecor_state* committed = window->decor->stateNew(window->width, window->height);
 
@@ -2319,6 +2344,8 @@ static int ChangeState(WLWindow* window, int command)
             case IXEN_WINDOW_MINIMIZE: window->decor->setMinimized(window->frame); return 1;
             case IXEN_WINDOW_MAXIMIZE: window->decor->setMaximized(window->frame); return 1;
             case IXEN_WINDOW_RESTORE: window->decor->unsetMaximized(window->frame); return 1;
+            case IXEN_WINDOW_FULL_SCREEN: window->decor->setFullScreen(window->frame, NULL); return 1;
+            case IXEN_WINDOW_NOT_FULL_SCREEN: window->decor->unsetFullScreen(window->frame); return 1;
             default: return 0;
         }
     }
@@ -2333,6 +2360,8 @@ static int ChangeState(WLWindow* window, int command)
         case IXEN_WINDOW_MINIMIZE: xdg_toplevel_set_minimized(window->toplevel); return 1;
         case IXEN_WINDOW_MAXIMIZE: xdg_toplevel_set_maximized(window->toplevel); return 1;
         case IXEN_WINDOW_RESTORE: xdg_toplevel_unset_maximized(window->toplevel); return 1;
+        case IXEN_WINDOW_FULL_SCREEN: xdg_toplevel_set_fullscreen(window->toplevel, NULL); return 1;
+        case IXEN_WINDOW_NOT_FULL_SCREEN: xdg_toplevel_unset_fullscreen(window->toplevel); return 1;
         default: return 0;
     }
 }
@@ -2351,7 +2380,12 @@ static int WL_GetState(NativeWindow* handle)
 {
     WLWindow* window = (WLWindow*)handle;
 
-    return window != NULL && window->maximized ? IXEN_STATE_MAXIMIZED : 0;
+    if (window == NULL)
+    {
+        return 0;
+    }
+
+    return (window->maximized ? IXEN_STATE_MAXIMIZED : 0) | (window->fullScreen ? IXEN_STATE_FULL_SCREEN : 0);
 }
 
 static int WL_SetPlacement(NativeWindow* handle, int x, int y, int width, int height, int maximized)

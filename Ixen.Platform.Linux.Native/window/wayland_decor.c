@@ -59,6 +59,8 @@ const Decor* Decor_Load(void)
     _decor.commit = Find(library, "libdecor_frame_commit", &missing);
     _decor.setMaximized = Find(library, "libdecor_frame_set_maximized", &missing);
     _decor.unsetMaximized = Find(library, "libdecor_frame_unset_maximized", &missing);
+    _decor.setFullScreen = Find(library, "libdecor_frame_set_fullscreen", &missing);
+    _decor.unsetFullScreen = Find(library, "libdecor_frame_unset_fullscreen", &missing);
     _decor.setMinimized = Find(library, "libdecor_frame_set_minimized", &missing);
     _decor.stateNew = Find(library, "libdecor_state_new", &missing);
     _decor.stateFree = Find(library, "libdecor_state_free", &missing);

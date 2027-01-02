@@ -5,6 +5,7 @@
 
 struct wl_display;
 struct wl_surface;
+struct wl_output;
 struct libdecor;
 struct libdecor_frame;
 struct libdecor_state;
@@ -12,6 +13,7 @@ struct libdecor_configuration;
 
 #define DECOR_STATE_ACTIVE 1
 #define DECOR_STATE_MAXIMIZED 2
+#define DECOR_STATE_FULL_SCREEN 4
 
 #define DECOR_RESERVED 10
 
@@ -46,6 +48,8 @@ typedef struct Decor
         struct libdecor_configuration* configuration);
     void (*setMaximized)(struct libdecor_frame* frame);
     void (*unsetMaximized)(struct libdecor_frame* frame);
+    void (*setFullScreen)(struct libdecor_frame* frame, struct wl_output* output);
+    void (*unsetFullScreen)(struct libdecor_frame* frame);
     void (*setMinimized)(struct libdecor_frame* frame);
     struct libdecor_state* (*stateNew)(int width, int height);
     void (*stateFree)(struct libdecor_state* state);

@@ -76,7 +76,9 @@ namespace Ixen.Platform.Linux.NativeApi
         Hide = 3,
         Show = 4,
         Topmost = 5,
-        NotTopmost = 6
+        NotTopmost = 6,
+        FullScreen = 7,
+        NotFullScreen = 8
     }
 
     [Flags]
@@ -86,7 +88,8 @@ namespace Ixen.Platform.Linux.NativeApi
         Maximized = 1,
         Minimized = 2,
         Hidden = 4,
-        Topmost = 8
+        Topmost = 8,
+        FullScreen = 16
     }
 
     internal static class LinuxCursors

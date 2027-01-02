@@ -43,9 +43,13 @@ namespace Ixen.Platform.Linux
 
         public bool FullScreen
         {
-            get => false;
+            get => (_state & LinuxWindowState.FullScreen) != 0;
             set
             {
+                if (value != FullScreen)
+                {
+                    Send(value ? LinuxWindowCommand.FullScreen : LinuxWindowCommand.NotFullScreen);
+                }
             }
         }
 

@@ -98,6 +98,7 @@ struct X11Window
     Atom wmState;
     Atom wmMaximizedVert;
     Atom wmMaximizedHorz;
+    Atom wmFullScreen;
     Atom wmHidden;
     Atom wmAbove;
     Atom activeWindow;
@@ -278,7 +279,7 @@ static int X11_GetState(NativeWindow* handle);
 
 static void RememberNormal(X11Window* window)
 {
-    if (!window->mapped || (X11_GetState((NativeWindow*)window) & (IXEN_STATE_MAXIMIZED | IXEN_STATE_MINIMIZED)) != 0)
+    if (!window->mapped || (X11_GetState((NativeWindow*)window) & (IXEN_STATE_MAXIMIZED | IXEN_STATE_MINIMIZED | IXEN_STATE_FULL_SCREEN)) != 0)
     {
         return;
     }
@@ -402,6 +403,7 @@ NativeWindow* X11_Create(const char* title, int width, int height)
     window->wmState = XInternAtom(display, "_NET_WM_STATE", False);
     window->wmMaximizedVert = XInternAtom(display, "_NET_WM_STATE_MAXIMIZED_VERT", False);
     window->wmMaximizedHorz = XInternAtom(display, "_NET_WM_STATE_MAXIMIZED_HORZ", False);
+    window->wmFullScreen = XInternAtom(display, "_NET_WM_STATE_FULLSCREEN", False);
     window->wmHidden = XInternAtom(display, "_NET_WM_STATE_HIDDEN", False);
     window->wmAbove = XInternAtom(display, "_NET_WM_STATE_ABOVE", False);
     window->activeWindow = XInternAtom(display, "_NET_ACTIVE_WINDOW", False);
@@ -2129,6 +2131,15 @@ static void X11_SetState(NativeWindow* handle, int command)
             SendWmState(window, 0, window->wmAbove, 0);
             break;
 
+        case IXEN_WINDOW_FULL_SCREEN:
+            RememberNormal(window);
+            SendWmState(window, 1, window->wmFullScreen, 0);
+            break;
+
+        case IXEN_WINDOW_NOT_FULL_SCREEN:
+            SendWmState(window, 0, window->wmFullScreen, 0);
+            break;
+
         default:
             return;
     }
@@ -2191,6 +2202,10 @@ static int X11_GetState(NativeWindow* handle)
         else if (atoms[index] == window->wmAbove)
         {
             state |= IXEN_STATE_TOPMOST;
+        }
+        else if (atoms[index] == window->wmFullScreen)
+        {
+            state |= IXEN_STATE_FULL_SCREEN;
         }
     }
 
