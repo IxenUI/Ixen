@@ -1007,6 +1007,26 @@ static NSRect IxenClampFrame(NSRect frame, NSRect area)
     [self repaint];
 }
 
+- (void)windowDidEnterFullScreen:(NSNotification*)notification
+{
+    [self repaint];
+}
+
+- (void)windowDidExitFullScreen:(NSNotification*)notification
+{
+    [self repaint];
+}
+
+- (void)windowDidFailToEnterFullScreen:(NSWindow*)window
+{
+    [self repaint];
+}
+
+- (void)windowDidFailToExitFullScreen:(NSWindow*)window
+{
+    [self repaint];
+}
+
 - (void)workspaceWillSleep:(NSNotification*)notification
 {
     if (owner != nullptr && owner->suspendCallBack != nullptr)
@@ -1037,7 +1057,7 @@ static NSRect IxenClampFrame(NSRect frame, NSRect area)
 
     NSWindow* window = (__bridge NSWindow*)owner->window;
 
-    if ([window isMiniaturized] || [window isZoomed])
+    if ([window isMiniaturized] || [window isZoomed] || ([window styleMask] & NSWindowStyleMaskFullScreen) != 0)
     {
         return;
     }
@@ -1152,6 +1172,7 @@ namespace IxenMacNative
 
         view->owner = result;
 
+        [window setCollectionBehavior:[window collectionBehavior] | NSWindowCollectionBehaviorFullScreenPrimary];
         [window setContentView:view];
         [window makeFirstResponder:view];
         [window setReleasedWhenClosed:NO];
@@ -1293,6 +1314,38 @@ namespace IxenMacNative
         NSWindow* handle = (__bridge NSWindow*)window->window;
 
         [handle setTitle:[NSString stringWithUTF8String:title]];
+    }
+
+    int IsNativeWindowFullScreen(NativeWindow* window)
+    {
+        if (window == nullptr || window->window == nullptr)
+        {
+            return 0;
+        }
+
+        NSWindow* handle = (__bridge NSWindow*)window->window;
+
+        return ([handle styleMask] & NSWindowStyleMaskFullScreen) != 0 ? 1 : 0;
+    }
+
+    void SetNativeWindowFullScreen(NativeWindow* window, int fullScreen)
+    {
+        if (window == nullptr || window->window == nullptr)
+        {
+            return;
+        }
+
+        NSWindow* handle = (__bridge NSWindow*)window->window;
+        BOOL wanted = fullScreen != 0;
+
+        dispatch_async(dispatch_get_main_queue(), ^{
+            BOOL current = ([handle styleMask] & NSWindowStyleMaskFullScreen) != 0;
+
+            if (current != wanted)
+            {
+                [handle toggleFullScreen:nil];
+            }
+        });
     }
 
     void ReleaseSurfaces(NativeWindow* window)

@@ -68,6 +68,8 @@ namespace IxenMacNative
     void CloseNativeWindow(NativeWindow* window);
     void SetApplicationIcon(const void* bytes, int length);
     void SetNativeWindowTitle(NativeWindow* window, const char* title);
+    int IsNativeWindowFullScreen(NativeWindow* window);
+    void SetNativeWindowFullScreen(NativeWindow* window, int fullScreen);
     void* GetNativeWindowFrame(NativeWindow* window, int* rowBytes);
     int CreateNativeWindowMetal(NativeWindow* window, void** device, void** queue);
     void* NextNativeWindowDrawable(NativeWindow* window, int width, int height);

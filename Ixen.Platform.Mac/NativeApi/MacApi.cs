@@ -38,6 +38,12 @@ namespace Ixen.Platform.Mac.NativeApi
         [DllImport(LIB_NAME, EntryPoint = "WA_SetWindowTitle", CallingConvention = CallingConvention.Cdecl)]
         public static extern void SetWindowTitle(IntPtr windowPtr, [MarshalAs(UnmanagedType.LPUTF8Str)] string title);
 
+        [DllImport(LIB_NAME, EntryPoint = "WA_IsWindowFullScreen", CallingConvention = CallingConvention.Cdecl)]
+        public static extern int IsWindowFullScreen(IntPtr windowPtr);
+
+        [DllImport(LIB_NAME, EntryPoint = "WA_SetWindowFullScreen", CallingConvention = CallingConvention.Cdecl)]
+        public static extern void SetWindowFullScreen(IntPtr windowPtr, int fullScreen);
+
         [DllImport(LIB_NAME, EntryPoint = "WA_CreateMetal", CallingConvention = CallingConvention.Cdecl)]
         public static extern int CreateMetal(IntPtr windowPtr, out IntPtr device, out IntPtr queue);
 

@@ -77,7 +77,9 @@ namespace Ixen.Platform.Mac
             }
 
             _ixenSurface.TitleChanged += OnTitleChanged;
-            _control = new MacWindowControl(() => _windowPtr, () => _ixenSurface.Post(CloseNow));
+            _control = new MacWindowControl(() => _windowPtr, () => _ixenSurface.Post(CloseNow),
+                window => MacApi.IsWindowFullScreen(window) != 0,
+                (window, fullScreen) => MacApi.SetWindowFullScreen(window, fullScreen ? 1 : 0));
             _ixenSurface.Window = _control;
 
             SetIcon(_ixenSurface.InitOptions.Icon);
@@ -183,6 +185,7 @@ namespace Ixen.Platform.Mac
 
             _ixenSurface.Presentable = CanPresent();
             _ixenSurface.Scale = MacApi.GetWindowDpi(_windowPtr) / DEFAULT_DPI;
+            _control.Sync();
 
             GRBackendRenderTarget target = null;
             SKSurface surface;

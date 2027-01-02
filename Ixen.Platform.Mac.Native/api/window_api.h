@@ -13,6 +13,8 @@ IXEN_API_ENTRY void WA_DestroyWindow(NativeWindow* window);
 IXEN_API_ENTRY void WA_CloseWindow(NativeWindow* window);
 IXEN_API_ENTRY void WA_SetApplicationIcon(const void* bytes, int length);
 IXEN_API_ENTRY void WA_SetWindowTitle(NativeWindow* window, const char* title);
+IXEN_API_ENTRY int WA_IsWindowFullScreen(NativeWindow* window);
+IXEN_API_ENTRY void WA_SetWindowFullScreen(NativeWindow* window, int fullScreen);
 IXEN_API_ENTRY void* WA_GetWindowFrame(NativeWindow* window, int* rowBytes);
 IXEN_API_ENTRY int WA_CreateMetal(NativeWindow* window, void** device, void** queue);
 IXEN_API_ENTRY void* WA_NextDrawable(NativeWindow* window, int width, int height);

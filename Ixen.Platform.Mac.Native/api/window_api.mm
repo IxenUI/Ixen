@@ -30,6 +30,16 @@ void WA_SetWindowTitle(NativeWindow* window, const char* title)
     SetNativeWindowTitle(window, title);
 }
 
+int WA_IsWindowFullScreen(NativeWindow* window)
+{
+    return IsNativeWindowFullScreen(window);
+}
+
+void WA_SetWindowFullScreen(NativeWindow* window, int fullScreen)
+{
+    SetNativeWindowFullScreen(window, fullScreen);
+}
+
 int WA_CreateMetal(NativeWindow* window, void** device, void** queue)
 {
     return CreateNativeWindowMetal(window, device, queue);

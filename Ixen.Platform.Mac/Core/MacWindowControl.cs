@@ -9,18 +9,21 @@ namespace Ixen.Platform.Mac
     {
         private readonly Func<IntPtr> _handle;
         private readonly Action _close;
+        private readonly Func<IntPtr, bool> _readFullScreen;
+        private readonly Action<IntPtr, bool> _writeFullScreen;
 
-        internal MacWindowControl(Func<IntPtr> handle, Action close)
+        private bool _fullScreen;
+
+        internal MacWindowControl(Func<IntPtr> handle, Action close, Func<IntPtr, bool> readFullScreen,
+            Action<IntPtr, bool> writeFullScreen)
         {
             _handle = handle;
             _close = close;
+            _readFullScreen = readFullScreen;
+            _writeFullScreen = writeFullScreen;
         }
 
-        public event EventHandler Changed
-        {
-            add { }
-            remove { }
-        }
+        public event EventHandler Changed;
 
         public IntPtr NativeHandle => _handle();
 
@@ -36,9 +39,17 @@ namespace Ixen.Platform.Mac
 
         public bool FullScreen
         {
-            get => false;
+            get => _fullScreen;
             set
             {
+                IntPtr window = _handle();
+
+                if (window == IntPtr.Zero || value == _fullScreen)
+                {
+                    return;
+                }
+
+                _writeFullScreen(window, value);
             }
         }
 
@@ -87,6 +98,27 @@ namespace Ixen.Platform.Mac
             CloseRequested?.Invoke(this, args);
 
             return !args.Cancel;
+        }
+
+        internal void Sync()
+        {
+            IntPtr window = _handle();
+
+            if (window == IntPtr.Zero)
+            {
+                return;
+            }
+
+            bool fullScreen = _readFullScreen(window);
+
+            if (fullScreen == _fullScreen)
+            {
+                return;
+            }
+
+            _fullScreen = fullScreen;
+
+            Changed?.Invoke(this, EventArgs.Empty);
         }
     }
 }
